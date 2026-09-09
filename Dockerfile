@@ -21,6 +21,8 @@ COPY apps/api/package.json apps/api/
 COPY apps/dashboard/package.json apps/dashboard/
 COPY packages/core/package.json packages/core/
 COPY packages/express/package.json packages/express/
+COPY packages/browser/package.json packages/browser/
+COPY packages/next/package.json packages/next/
 COPY tooling/tsconfig/package.json tooling/tsconfig/
 
 FROM manifests AS build

@@ -14,9 +14,10 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "test:integration": "turbo run test:integration",
-    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm test:bundle",
     "smoke": "node scripts/smoke.mjs",
-    "prepare": "husky"
+    "prepare": "husky",
+    "test:bundle": "turbo run test:bundle"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.12",

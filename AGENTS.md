@@ -11,12 +11,13 @@ Customers mount a proxy route in their own app (Express, Next.js) so browser eve
 this service without CORS or ad-blocker fights. The service ingests explicit events
 (`track("signup", {...})`), stores them in ClickHouse, and answers analytics queries.
 
-Current state: roadmap steps 1 to 5 are done: monorepo skeleton, CI gate,
+Current state: roadmap steps 1 to 6 are done: monorepo skeleton, CI gate,
 `docker compose up`, ingestion, ClickHouse storage, the three query types (trends, funnels,
 retention), the event explorer, saved reports, API-key auth, admin API, ops endpoints, the
 `@hiveit/core` SDK, the `@hiveit/express` adapter and their contract tests, identity
-(persons, `$identify`/`$create_alias` merging, person-aware `unique_users`), and the
-dashboard. See "Roadmap" at the bottom.
+(persons, `$identify`/`$create_alias` merging, person-aware `unique_users`), the dashboard,
+and the `@hiveit/next` and `@hiveit/browser` SDKs. Only the autonomous agent loop is left.
+See "Roadmap" at the bottom.
 
 ## Commands
 
@@ -30,8 +31,8 @@ docker compose up -d postgres clickhouse # databases only, then:
 pnpm --filter @hiveit/api dev            # API on the host with live reload (Node type stripping)
 pnpm --filter @hiveit/dashboard dev      # dashboard on :3001 (needs HIVEIT_CORS_ORIGINS on the API)
 
-pnpm lint | pnpm typecheck | pnpm test | pnpm build   # what CI runs
-pnpm check                                             # all four, in order
+pnpm lint | pnpm typecheck | pnpm test | pnpm build | pnpm test:bundle   # what CI runs
+pnpm check                                               # all five, in order
 HIVEIT_URL=http://localhost:3000 pnpm --filter @hiveit/dashboard test:e2e  # Playwright, real stack
 HIVEIT_TEST_POSTGRES_URL=postgres://hiveit:hiveit@localhost:5433/hiveit \
 HIVEIT_TEST_CLICKHOUSE_URL=http://hiveit:hiveit@localhost:8123 \
@@ -89,6 +90,9 @@ apps/dashboard/           Next.js static export the API container serves from it
   e2e/                    Playwright, against a real `docker compose up` stack
 packages/core/            @hiveit/core: zero-dependency client (batcher, transport, identity)
 packages/express/         @hiveit/express: req.hiveit middleware + browser proxy route
+packages/browser/         @hiveit/browser: page context, pageviews, autocapture, storage
+  test/                   runs the built <script> bundle in a bare global scope
+packages/next/            @hiveit/next: App Router route, client provider, server client
 scripts/smoke.mjs         compose smoke test (also runs in CI)
 tooling/tsconfig/         shared tsconfig bases (node.json for apps, library.json for packages)
 ```
@@ -149,7 +153,16 @@ cursor and copies the mapping into ClickHouse (`ReplacingMergeTree(version)`).
   points at `src/index.ts`; `publishConfig` swaps in `dist/` for publishing, built by
   tsdown as ESM + CJS with types). `@hiveit/core` has zero runtime dependencies and must
   stay isomorphic (no Node-only APIs). SDKs never throw after construction; every problem
-  goes to `onError`. Adapters wrap `HiveitClient`; they do not reimplement queueing.
+  goes to `onError`. Adapters wrap `HiveitClient`; they do not reimplement queueing, and
+  they identify themselves through the `sdk` option rather than forging events.
+- **Browser code takes its world as an argument.** `window`, `localStorage` and DOM
+  elements arrive as parameters typed structurally, so every piece is testable with plain
+  objects and the same module is safe to import during server rendering. Anything read from
+  `localStorage` is validated on the way out: it is a shared, cross-version surface.
+- **Never capture what a user typed.** Autocapture reads `textContent` and authored
+  attributes only, skips sensitive input types outright, and honours
+  `data-hiveit-no-capture`. URLs lose their query and hash before becoming a property;
+  campaign parameters are added back by name.
 - **Wire fixtures** in `apps/api/test/contract/fixtures` are the SDK contract. A change
   there is a contract change and needs its own ticket; never "fix" a fixture to make a
   test pass.
@@ -219,5 +232,5 @@ multi-node ClickHouse topology.
 5. Query API: funnels (ordered, conversion window) and retention (cohort grid), each a pure
    `QuerySpec -> SQL` function like insights. Then the dashboard (Next.js, served from this
    container), one chart type at a time. **Done.**
-6. `@hiveit/next` and `@hiveit/browser`.
+6. `@hiveit/next` and `@hiveit/browser`. **Done.**
 7. Autonomous agent loop in dry-run mode; migration linter; blast-radius limits in CI.

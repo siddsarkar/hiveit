@@ -25,6 +25,9 @@
       "dependsOn": ["^build"],
       "cache": false,
       "env": ["HIVEIT_URL", "HIVEIT_ADMIN_TOKEN"]
+    },
+    "test:bundle": {
+      "dependsOn": ["build"]
     }
   }
 }

@@ -7,9 +7,10 @@ land in ClickHouse, and come back as insights. No third-party services, no data 
 your infrastructure.
 
 **Status:** early but usable end to end. The service (ingestion, storage, trends, funnels,
-retention, identity merging, saved reports, auth, admin and operations endpoints), the first
-SDKs (`@hiveit/core`, `@hiveit/express`) and the dashboard all ship in one container. The
-Next.js and browser SDKs are next; see the roadmap in [AGENTS.md](AGENTS.md).
+retention, identity merging, saved reports, auth, admin and operations endpoints), the
+dashboard and four SDKs (`@hiveit/core`, `@hiveit/express`, `@hiveit/next`,
+`@hiveit/browser`) are all in place. What is left is the autonomous agent loop; see the
+roadmap in [AGENTS.md](AGENTS.md).
 
 ## Quick start
 
@@ -103,14 +104,44 @@ app.post("/orders", (req, res) => {
 });
 ```
 
+On Next.js the same two pieces are a route handler and a provider:
+
+```tsx
+// app/api/hiveit/e/route.ts
+export const { POST } = createHiveitRoute({ target: process.env.HIVEIT_URL, apiKey: process.env.HIVEIT_WRITE_KEY });
+
+// app/layout.tsx
+<HiveitProvider endpoint="/api/hiveit/e" autocapture>{children}</HiveitProvider>
+```
+
+And in the browser, with or without a bundler:
+
+```html
+<script src="https://unpkg.com/@hiveit/browser/dist/hiveit.iife.js"
+        data-endpoint="/api/hiveit/e" data-autocapture></script>
+```
+
 Browsers send events to `/api/hiveit/e` on your own domain (no CORS, no ad-blocked
 third-party host) and the proxy attaches the write key. `@hiveit/core` is the
 zero-dependency client underneath: batching, retries with back-off, a bounded offline queue,
-and `identify`/`alias`/`reset` semantics. See `packages/core` and `packages/express`.
+and `identify`/`alias`/`reset` semantics.
+
+| Package | For |
+| --- | --- |
+| `@hiveit/core` | The client every adapter wraps. Zero dependencies, isomorphic. |
+| `@hiveit/express` | `req.hiveit` on every request, plus the browser proxy route. |
+| `@hiveit/next` | App Router proxy route, `<HiveitProvider>`, `useAnalytics()`, a server client. |
+| `@hiveit/browser` | Anonymous ids, pageviews, optional click autocapture. Also a `<script>` build. |
+
+`@hiveit/browser` adds page context to every event (`$current_url`, `$referrer`, campaign
+parameters, viewport) with the query string and hash stripped, because those routinely carry
+tokens. Autocapture never reads what a user typed, and `data-hiveit-no-capture` excludes any
+subtree.
 
 Every SDK is held to the service by contract tests (`apps/api/test/contract`): a scripted
 scenario must produce the pinned wire payload, and the real HTTP service must store exactly
-what that payload describes.
+what that payload describes. The `<script>` build gets its own check, which runs the built
+bundle in a bare global scope, because that is the one artefact no other test imports.
 
 ## Identity
 
@@ -249,7 +280,7 @@ cp .env.example .env                  # localhost URLs are already in there
 pnpm --filter @hiveit/api dev         # http://localhost:3000, restarts on change
 pnpm --filter @hiveit/dashboard dev   # http://localhost:3001, calls the API above
 
-pnpm check                            # lint + typecheck + unit/API tests + build
+pnpm check                            # lint + typecheck + tests + build + script bundle
 HIVEIT_TEST_POSTGRES_URL=postgres://hiveit:hiveit@localhost:5433/hiveit \
 HIVEIT_TEST_CLICKHOUSE_URL=http://hiveit:hiveit@localhost:8123 \
 pnpm test:integration                 # adapters against the real databases

@@ -84,6 +84,9 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Script bundle test (the built <script> build, in a bare global scope)
+        run: pnpm test:bundle
+
       - name: Integration tests (real Postgres and ClickHouse)
         run: pnpm test:integration
 
