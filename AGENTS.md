@@ -1,0 +1,156 @@
+# AGENTS.md
+
+Operating manual for anyone, human or agent, who changes this repository. Read it fully
+before editing. It is deliberately opinionated: when in doubt, do the boring thing that
+matches what is already here.
+
+## What this is
+
+hiveit is self-hosted product analytics: one Docker container, one line in your backend.
+Customers mount a proxy route in their own app (Express, Next.js) so browser events reach
+this service without CORS or ad-blocker fights. The service ingests explicit events
+(`track("signup", {...})`), stores them in ClickHouse, and answers analytics queries.
+
+Current phase: **Phase 1 (the service)**, steps 1 and 2 of the roadmap are done: monorepo
+skeleton, CI gate, `docker compose up`, ingestion, ClickHouse storage, insights query API,
+API-key auth, admin API, ops endpoints. See "Roadmap" at the bottom.
+
+## Commands
+
+```sh
+pnpm install
+cp .env.example .env                     # then set HIVEIT_ADMIN_TOKEN (>= 32 chars)
+docker compose up -d --build             # full stack: api :3000, postgres :5433, clickhouse :8123
+pnpm smoke                               # end-to-end check against the running stack
+
+docker compose up -d postgres clickhouse # databases only, then:
+pnpm --filter @hiveit/api dev            # API on the host with live reload (Node type stripping)
+
+pnpm lint | pnpm typecheck | pnpm test | pnpm build   # what CI runs
+pnpm check                                             # all four, in order
+HIVEIT_TEST_POSTGRES_URL=postgres://hiveit:hiveit@localhost:5433/hiveit \
+HIVEIT_TEST_CLICKHOUSE_URL=http://hiveit:hiveit@localhost:8123 \
+pnpm test:integration                    # real databases; refuses to run without the URLs
+pnpm format                              # biome format --write .
+```
+
+Targeted:
+
+```sh
+pnpm --filter @hiveit/api exec vitest run src/modules/ingest/event-buffer.test.ts
+pnpm --filter @hiveit/api exec vitest run -t "rate limits"
+```
+
+## Layout
+
+```
+apps/api/                 Fastify service (the only deployable so far)
+  migrations/postgres/    numbered SQL, multi-statement OK, run in a transaction
+  migrations/clickhouse/  numbered SQL, ONE statement per file, must be idempotent
+  src/
+    index.ts              entrypoint: config -> migrations -> app -> listen -> shutdown
+    app.ts                buildApp(): plugins, hooks, routes. No business logic.
+    composition.ts        production wiring (Postgres + ClickHouse adapters)
+    config.ts             Zod-validated env -> structured Config
+    errors.ts             AppError hierarchy = the HTTP error contract
+    plugins/              auth, error handler, metrics, rate limit, request context
+    modules/
+      ingest/             POST /e: schema, normalize, EventBuffer
+      events/             AnalyticsEvent, EventStore interface, ClickHouse adapter
+      query/insights/     spec (Zod), compile (spec -> SQL), buckets, assemble (rows -> series)
+      projects/           projects + API keys: types, repository, Postgres adapter, service, admin routes
+      health/             /health, /ready
+    infra/                Postgres pool, ClickHouse client, migration runners
+    observability/        pino logger, prom-client metrics
+    testing/              in-memory doubles + fixtures (not shipped)
+  test/api/               HTTP tests via app.inject() over the in-memory graph
+  test/integration/       real Postgres + ClickHouse, throwaway database per file
+scripts/smoke.mjs         compose smoke test (also runs in CI)
+tooling/tsconfig/         shared tsconfig bases
+```
+
+Data flow, ingestion: SDK -> `POST /e` (write key) -> Zod -> `normalizeIncomingEvent` ->
+`EventBuffer` (in-memory, size/interval flush, retry with back-off) -> ClickHouse
+`events` (ReplacingMergeTree keyed on event id).
+
+Data flow, query: `POST /api/v1/query/insights` (read key) -> Zod -> `resolveInsightsQuery`
+-> `compileInsightsQuery` (pure, parameterised SQL) -> ClickHouse (`FINAL`) ->
+`assembleInsightsResult` (pure, zero-filled series).
+
+## Conventions that shape everything
+
+- **Layering.** Route handlers validate, call a service or store, and shape the response.
+  Rules live in modules (`service.ts`, pure functions). Fastify types never leak below
+  `routes.ts`/`plugins/`.
+- **Every boundary is validated with Zod**: HTTP bodies and params, environment variables,
+  Postgres rows, ClickHouse rows. TypeScript types are not runtime guarantees.
+- **Wire format is snake_case; code is camelCase.** Request/response schemas are the public
+  contract. Map explicitly at the edge; do not leak internal shapes.
+- **Errors are `AppError` subclasses** rendered by `plugins/error-handler.ts` into
+  `{ error: { code, message, details? }, request_id }`. 5xx bodies never carry internals.
+  Add a new subclass rather than throwing ad hoc objects.
+- **Two composition roots**: `src/composition.ts` (real) and `src/testing/in-memory.ts`
+  (fakes). A new dependency is added to both. No DI container.
+- **Storage stays behind interfaces** (`EventStore`, `ProjectRepository`). SQL lives only in
+  adapters and in `query/**/compile.ts`. User input never enters SQL text: ClickHouse
+  query parameters (`{name:Type}`) and `$n` placeholders only.
+- **Migrations are immutable once applied** (checksums are verified on boot). Fix forward
+  with a new file. Expand/contract only: never a change that the previous release cannot
+  run against.
+- **TypeScript**: strict, `noUncheckedIndexedAccess`, `verbatimModuleSyntax`,
+  `erasableSyntaxOnly` (no enums, no parameter properties, no namespaces). Relative imports
+  carry the `.ts` extension. No `any`; `unknown` at boundaries.
+- **Biome is the only formatter/linter** (2 spaces, 100 cols, LF). `noFloatingPromises` and
+  `noMisusedPromises` are errors. Husky runs `biome check --staged` on commit.
+- **Logging**: pino, JSON in production. Never log `Authorization`, API keys, admin tokens or
+  raw event payloads. Request logs are debug-level for 2xx/3xx, info for 4xx+.
+- **Metrics**: prom-client, `hiveit_` prefix, exposed on `/metrics`. Route labels use the
+  route pattern, never the raw URL.
+- **Security defaults**: write keys ingest only, read keys query only, admin token for
+  operator endpoints, constant-time token comparison, keys stored as SHA-256, per-key rate
+  limits, helmet headers, body limits, timestamps clamped, unknown fields rejected.
+- **Dependencies**: prefer the platform (Node 24 has fetch, type stripping, test-free
+  timers). pnpm enforces a minimum release age; a brand-new version may be rejected.
+
+## Testing rules
+
+- Tests are part of the change, not a follow-up. Write or update them first.
+- **Unit tests** sit next to the code (`*.test.ts`) and cover pure logic: buffer, compiler,
+  bucketing, assembly, config, key codec, auth cache.
+- **API tests** (`test/api`) drive the real Fastify app with `app.inject()` over the
+  in-memory graph. Cover: happy path, invalid input, missing/wrong key, not found, limits.
+- **Integration tests** (`test/integration`) hit real Postgres and ClickHouse and are the
+  only place adapters and SQL are trusted. They create and drop a database per file.
+- **Smoke** (`scripts/smoke.mjs`) proves the compose stack end to end, including dedup.
+- Coverage thresholds in `apps/api/vitest.config.ts` are a ratchet: raise them when
+  coverage rises, never lower them.
+- Tests assert behaviour and contracts, not implementation details. A test that cannot fail
+  is not a test.
+
+## Do not touch without a dedicated ticket
+
+- Applied migration files, the ClickHouse `events` sort key or engine.
+- Public wire contracts: `POST /e` body, the error envelope, the insights response, key
+  prefixes (`hvw_`, `hvr_`).
+- `.github/workflows/ci.yml`, `biome.json`, `tooling/tsconfig/*`, this file.
+- Coverage thresholds (downward).
+- Anything under `docker-compose.yml`/`Dockerfile` that changes ports or credentials.
+
+## Out of scope for v1 (do not drift into these)
+
+Cohorts, feature flags, session replay, alerts, auto-capture of every HTTP request
+(opt-in, later), per-project timezones (everything is UTC), self-service signup, a
+multi-node ClickHouse topology.
+
+## Roadmap
+
+1. Monorepo skeleton, CI gate, docker compose that boots. **Done.**
+2. Ingest + ClickHouse storage + a curl-able insights query. **Done.**
+3. `@hiveit/core` SDK + `@hiveit/express` adapter + contract test against a real service.
+4. Identity: `distinct_id`, `anonymous_id`, `identify()` merges, `alias()`; persons in
+   Postgres; property-based tests for the merge logic before any UI.
+5. Query API: funnels (ordered, conversion window) and retention (cohort grid), each a pure
+   `QuerySpec -> SQL` function like insights. Then the dashboard (Next.js, served from this
+   container), one chart type at a time.
+6. `@hiveit/next` and `@hiveit/browser`.
+7. Autonomous agent loop in dry-run mode; migration linter; blast-radius limits in CI.
