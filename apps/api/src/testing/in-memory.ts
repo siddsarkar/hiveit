@@ -1,0 +1,188 @@
+import type { AppDependencies } from "../composition.ts";
+import { type Config, loadConfig } from "../config.ts";
+import type { AnalyticsEvent } from "../modules/events/event.ts";
+import type { EventStore } from "../modules/events/event-store.ts";
+import { EventBuffer, type EventBufferLogger } from "../modules/ingest/event-buffer.ts";
+import type { CreatedProjectRecord, ProjectRepository } from "../modules/projects/repository.ts";
+import { ProjectService } from "../modules/projects/service.ts";
+import type { ApiKey, NewApiKey, NewProject, Project } from "../modules/projects/types.ts";
+import type { InsightsRow, ResolvedInsightsQuery } from "../modules/query/insights/spec.ts";
+import { Metrics } from "../observability/metrics.ts";
+import { createApiKeyAuthenticator } from "../plugins/auth.ts";
+
+/** Config for tests: required values filled with placeholders, overridable per test. */
+export function createTestConfig(overrides: Readonly<Record<string, string>> = {}): Config {
+  return loadConfig({
+    NODE_ENV: "test",
+    HIVEIT_POSTGRES_URL: "postgres://hiveit:hiveit@localhost:5433/hiveit_test",
+    HIVEIT_CLICKHOUSE_URL: "http://localhost:8123",
+    HIVEIT_ADMIN_TOKEN: "test-admin-token-test-admin-token-1234567890",
+    HIVEIT_INGEST_FLUSH_INTERVAL_MS: "50",
+    ...overrides,
+  });
+}
+
+interface StoredApiKey extends ApiKey {
+  readonly keyHash: string;
+}
+
+export class InMemoryProjectRepository implements ProjectRepository {
+  private readonly projects = new Map<string, Project>();
+  private readonly apiKeys = new Map<string, StoredApiKey>();
+  private readonly now: () => Date;
+
+  constructor(now: () => Date = () => new Date()) {
+    this.now = now;
+  }
+
+  async createProject(input: NewProject): Promise<CreatedProjectRecord> {
+    const project: Project = { id: input.id, name: input.name, createdAt: this.now() };
+    this.projects.set(project.id, project);
+    const apiKeys = await Promise.all(
+      input.apiKeys.map((key) => this.createApiKey(project.id, key)),
+    );
+    return { project, apiKeys };
+  }
+
+  async listProjects(): Promise<Project[]> {
+    return [...this.projects.values()];
+  }
+
+  async findProject(id: string): Promise<Project | null> {
+    return this.projects.get(id) ?? null;
+  }
+
+  async createApiKey(projectId: string, input: NewApiKey): Promise<ApiKey> {
+    const stored: StoredApiKey = {
+      id: input.id,
+      projectId,
+      kind: input.kind,
+      name: input.name,
+      keyPrefix: input.keyPrefix,
+      keyHash: input.keyHash,
+      createdAt: this.now(),
+      revokedAt: null,
+    };
+    this.apiKeys.set(stored.id, stored);
+    return withoutHash(stored);
+  }
+
+  async listApiKeys(projectId: string): Promise<ApiKey[]> {
+    return [...this.apiKeys.values()].filter((key) => key.projectId === projectId).map(withoutHash);
+  }
+
+  async findActiveApiKeyByHash(keyHash: string): Promise<ApiKey | null> {
+    for (const key of this.apiKeys.values()) {
+      if (key.keyHash === keyHash && key.revokedAt === null) {
+        return withoutHash(key);
+      }
+    }
+    return null;
+  }
+
+  async revokeApiKey(id: string): Promise<{ readonly keyHash: string } | null> {
+    const key = this.apiKeys.get(id);
+    if (key === undefined || key.revokedAt !== null) {
+      return null;
+    }
+    this.apiKeys.set(id, { ...key, revokedAt: this.now() });
+    return { keyHash: key.keyHash };
+  }
+}
+
+function withoutHash(key: StoredApiKey): ApiKey {
+  const { keyHash: _keyHash, ...rest } = key;
+  return rest;
+}
+
+/** Records inserts and answers insights queries with whatever rows a test configures. */
+export class InMemoryEventStore implements EventStore {
+  readonly inserted: AnalyticsEvent[] = [];
+  readonly insightsQueries: Array<{ projectId: string; query: ResolvedInsightsQuery }> = [];
+  insightsRows: InsightsRow[] = [];
+  /** When set, inserts reject with this error. */
+  insertError: Error | null = null;
+  /** When set, ping rejects with this error. */
+  pingError: Error | null = null;
+
+  async insertEvents(events: readonly AnalyticsEvent[]): Promise<void> {
+    if (this.insertError !== null) {
+      throw this.insertError;
+    }
+    this.inserted.push(...events);
+  }
+
+  async queryInsights(projectId: string, query: ResolvedInsightsQuery): Promise<InsightsRow[]> {
+    this.insightsQueries.push({ projectId, query });
+    return this.insightsRows;
+  }
+
+  async ping(): Promise<void> {
+    if (this.pingError !== null) {
+      throw this.pingError;
+    }
+  }
+}
+
+export const silentBufferLogger: EventBufferLogger = {
+  warn() {},
+  error() {},
+};
+
+export interface InMemoryComposition {
+  readonly deps: AppDependencies;
+  readonly repository: InMemoryProjectRepository;
+  readonly store: InMemoryEventStore;
+  /** Toggle to make the Postgres readiness check fail. */
+  readonly readiness: { postgresError: Error | null };
+  close(): Promise<void>;
+}
+
+export function createInMemoryDependencies(
+  config: Config,
+  options: { readonly now?: () => Date } = {},
+): InMemoryComposition {
+  const now = options.now ?? (() => new Date());
+  const metrics = new Metrics({ collectDefaultMetrics: false });
+  const repository = new InMemoryProjectRepository(now);
+  const store = new InMemoryEventStore();
+  const authenticator = createApiKeyAuthenticator(repository, {
+    ttlMs: config.auth.apiKeyCacheTtlMs,
+  });
+  const projectService = new ProjectService(repository, authenticator);
+  const eventBuffer = new EventBuffer(
+    store,
+    {
+      flushIntervalMs: config.ingest.flushIntervalMs,
+      flushBatchSize: config.ingest.flushBatchSize,
+      maxBufferedEvents: config.ingest.maxBufferedEvents,
+    },
+    metrics,
+    silentBufferLogger,
+  );
+  metrics.registerBufferSizeSource(() => eventBuffer.size());
+  const readiness = { postgresError: null as Error | null };
+
+  return {
+    deps: {
+      metrics,
+      authenticator,
+      projectService,
+      eventStore: store,
+      eventBuffer,
+      readiness: {
+        postgres: async () => {
+          if (readiness.postgresError !== null) {
+            throw readiness.postgresError;
+          }
+        },
+        clickhouse: () => store.ping(),
+      },
+      now,
+    },
+    repository,
+    store,
+    readiness,
+    close: () => eventBuffer.close(),
+  };
+}

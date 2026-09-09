@@ -1,0 +1,33 @@
+import { defineConfig } from "vitest/config";
+
+// Unit and API tests: no external services. Integration tests against real
+// Postgres/ClickHouse live in vitest.integration.config.ts.
+export default defineConfig({
+  test: {
+    include: ["src/**/*.test.ts", "test/api/**/*.test.ts"],
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.ts"],
+      // Test doubles, database adapters and production wiring are exercised by
+      // the integration suite and the compose smoke test, not by unit tests.
+      exclude: [
+        "src/**/*.test.ts",
+        "src/testing/**",
+        "src/index.ts",
+        "src/composition.ts",
+        "src/observability/logger.ts",
+        "src/infra/**",
+        "src/modules/events/clickhouse-event-store.ts",
+        "src/modules/projects/postgres-repository.ts",
+      ],
+      reporter: ["text-summary", "lcov"],
+      // Ratchet: these numbers may only go up. Raise them when coverage rises.
+      thresholds: {
+        lines: 98,
+        functions: 96,
+        branches: 91,
+        statements: 98,
+      },
+    },
+  },
+});
