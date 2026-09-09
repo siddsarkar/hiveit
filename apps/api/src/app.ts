@@ -1,3 +1,4 @@
+import fastifyCors from "@fastify/cors";
 import fastifyHelmet from "@fastify/helmet";
 import Fastify, { type FastifyServerOptions, LogController } from "fastify";
 import {
@@ -18,6 +19,11 @@ import { retentionRoutes } from "./modules/query/retention/routes.ts";
 import { reportRoutes } from "./modules/reports/routes.ts";
 import type { Logger } from "./observability/logger.ts";
 import { requireAdminToken, requireApiKey } from "./plugins/auth.ts";
+import {
+  DASHBOARD_CSP_DIRECTIVES,
+  registerDashboard,
+  resolveDashboardDir,
+} from "./plugins/dashboard.ts";
 import { registerErrorHandling } from "./plugins/error-handler.ts";
 import { registerMetrics } from "./plugins/metrics.ts";
 import { registerRateLimit } from "./plugins/rate-limit.ts";
@@ -31,6 +37,10 @@ export interface AppOptions {
 }
 
 export async function buildApp({ config, deps, logger }: AppOptions) {
+  // Resolved before anything is registered so a bad path fails at boot.
+  const dashboardDir =
+    config.dashboard.dir === null ? null : resolveDashboardDir(config.dashboard.dir);
+
   const serverOptions: FastifyServerOptions = {
     genReqId: generateRequestId,
     trustProxy: config.server.trustProxy,
@@ -48,13 +58,23 @@ export async function buildApp({ config, deps, logger }: AppOptions) {
   base.setSerializerCompiler(serializerCompiler);
   base.decorateRequest("auth", null);
 
-  registerErrorHandling(base);
+  registerErrorHandling(base, { dashboardEnabled: dashboardDir !== null });
   registerRequestContext(base);
   registerMetrics(base, deps.metrics);
   await base.register(fastifyHelmet, {
-    // JSON API on its own origin; CSP only applies to HTML.
-    contentSecurityPolicy: false,
+    // A CSP only means something for HTML; the JSON API alone runs without one.
+    contentSecurityPolicy: dashboardDir === null ? false : { directives: DASHBOARD_CSP_DIRECTIVES },
   });
+  if (config.cors.origins.length > 0) {
+    // Only for a dashboard hosted on another origin; keys travel as bearer
+    // headers, never cookies, so no credentials are involved.
+    await base.register(fastifyCors, {
+      origin: [...config.cors.origins],
+      methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+      allowedHeaders: ["authorization", "content-type"],
+      maxAge: 600,
+    });
+  }
   await registerRateLimit(base);
 
   const app = base.withTypeProvider<ZodTypeProvider>();
@@ -89,6 +109,10 @@ export async function buildApp({ config, deps, logger }: AppOptions) {
       requireAdmin: requireAdminToken(config.admin.token),
     }),
   );
+  if (dashboardDir !== null) {
+    // Last, so API routes always win and only unmatched GETs fall through to files.
+    await registerDashboard(base, dashboardDir);
+  }
 
   return app;
 }

@@ -44,6 +44,8 @@ describe("loadConfig", () => {
     });
     expect(config.identity).toEqual({ mirrorPollIntervalMs: 5000, mirrorOverlapMs: 60_000 });
     expect(config.rateLimit).toEqual({ max: 3000, windowMs: 60_000 });
+    expect(config.dashboard).toEqual({ dir: null });
+    expect(config.cors).toEqual({ origins: [] });
   });
 
   it("coerces numbers and booleans from strings", () => {
@@ -56,6 +58,19 @@ describe("loadConfig", () => {
     expect(config.server.port).toBe(8080);
     expect(config.server.trustProxy).toBe(true);
     expect(config.ingest.flushBatchSize).toBe(250);
+  });
+
+  it("parses the CORS origin list", () => {
+    expect(
+      loadConfig({
+        ...REQUIRED,
+        HIVEIT_CORS_ORIGINS: " http://localhost:3001, https://app.example ",
+      }).cors.origins,
+    ).toEqual(["http://localhost:3001", "https://app.example"]);
+    expect(loadConfig({ ...REQUIRED, HIVEIT_CORS_ORIGINS: "" }).cors.origins).toEqual([]);
+    expect(loadConfig({ ...REQUIRED, HIVEIT_DASHBOARD_DIR: "/srv/dashboard" }).dashboard.dir).toBe(
+      "/srv/dashboard",
+    );
   });
 
   it("ignores unrelated environment variables", () => {

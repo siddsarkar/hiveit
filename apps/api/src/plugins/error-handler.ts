@@ -4,6 +4,7 @@ import {
   isResponseSerializationError,
 } from "fastify-type-provider-zod";
 import { type ErrorCode, isAppError, ServiceUnavailableError } from "../errors.ts";
+import { wantsDashboardPage } from "./dashboard.ts";
 
 export interface ErrorResponseBody {
   readonly error: {
@@ -49,12 +50,23 @@ function send(
   return reply.code(statusCode).send(errorBody(request, code, message, details));
 }
 
+export interface ErrorHandlingOptions {
+  /** When the dashboard is served, unknown pages get its 404 page instead of JSON. */
+  readonly dashboardEnabled: boolean;
+}
+
 /**
  * Single place where errors become HTTP responses. Everything the client sees
  * has the same shape; 5xx responses never carry internal messages.
  */
-export function registerErrorHandling(app: FastifyInstance): void {
+export function registerErrorHandling(
+  app: FastifyInstance,
+  options: ErrorHandlingOptions = { dashboardEnabled: false },
+): void {
   app.setNotFoundHandler((request, reply) => {
+    if (options.dashboardEnabled && wantsDashboardPage(request)) {
+      return reply.code(404).sendFile("404.html");
+    }
     return send(
       reply,
       request,

@@ -30,6 +30,18 @@ const envSchema = z.object({
   // is a site-level budget: 50 requests/s of up to 500 events each by default.
   HIVEIT_RATE_LIMIT_MAX: positiveInt.default(3000),
   HIVEIT_RATE_LIMIT_WINDOW_MS: positiveInt.min(1000).default(60_000),
+  /** Directory holding the built dashboard (Next.js static export). Unset: API only. */
+  HIVEIT_DASHBOARD_DIR: z.string().min(1).optional(),
+  /** Comma-separated browser origins allowed to call the API directly (dashboard hosted elsewhere). */
+  HIVEIT_CORS_ORIGINS: z
+    .string()
+    .default("")
+    .transform((value) =>
+      value
+        .split(",")
+        .map((origin) => origin.trim())
+        .filter((origin) => origin.length > 0),
+    ),
 });
 
 export type LogLevel = (typeof LOG_LEVELS)[number];
@@ -72,6 +84,13 @@ export interface Config {
   readonly rateLimit: {
     readonly max: number;
     readonly windowMs: number;
+  };
+  readonly dashboard: {
+    /** Absolute or cwd-relative path of the static export, or null to serve the API only. */
+    readonly dir: string | null;
+  };
+  readonly cors: {
+    readonly origins: readonly string[];
   };
 }
 
@@ -130,6 +149,12 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
     rateLimit: {
       max: parsed.HIVEIT_RATE_LIMIT_MAX,
       windowMs: parsed.HIVEIT_RATE_LIMIT_WINDOW_MS,
+    },
+    dashboard: {
+      dir: parsed.HIVEIT_DASHBOARD_DIR ?? null,
+    },
+    cors: {
+      origins: parsed.HIVEIT_CORS_ORIGINS,
     },
   };
 }
