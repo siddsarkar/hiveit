@@ -55,13 +55,30 @@ export function recordingFetch(): {
   return { fetch: wrapped, requests };
 }
 
-/** The sdk version varies with every release; the shape is what the fixture pins. */
+/**
+ * The SDK version changes with every release, so fixtures pin the shape and
+ * this replaces the version wherever it appears: the batch's `sdk`, and the
+ * `$lib_version` the browser SDK stamps on every event.
+ */
 export function withVersionPlaceholder(batch: unknown): unknown {
   if (typeof batch !== "object" || batch === null || !("sdk" in batch)) {
     return batch;
   }
-  const { sdk, ...rest } = batch as { sdk: { name: string } };
-  return { ...rest, sdk: { ...sdk, version: "<version>" } };
+  const { sdk, events, ...rest } = batch as {
+    sdk: { name: string };
+    events?: Array<{ properties?: Record<string, unknown> }>;
+  };
+  const placeheld =
+    events === undefined
+      ? {}
+      : {
+          events: events.map((event) =>
+            event.properties?.$lib_version === undefined
+              ? event
+              : { ...event, properties: { ...event.properties, $lib_version: "<version>" } },
+          ),
+        };
+  return { ...rest, ...placeheld, sdk: { ...sdk, version: "<version>" } };
 }
 
 /** Polls until the predicate holds; fails loudly instead of hanging. */
