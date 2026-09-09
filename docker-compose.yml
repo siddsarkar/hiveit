@@ -1,0 +1,73 @@
+name: hiveit
+
+# Full stack: `docker compose up -d --build`. Requires HIVEIT_ADMIN_TOKEN in .env
+# (see .env.example). For local development of the API itself, start only the
+# databases (`docker compose up -d postgres clickhouse`) and run `pnpm dev`.
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: hiveit/api:local
+    ports:
+      - "${HIVEIT_PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      HIVEIT_HOST: 0.0.0.0
+      HIVEIT_PORT: "3000"
+      HIVEIT_LOG_LEVEL: ${HIVEIT_LOG_LEVEL:-info}
+      HIVEIT_POSTGRES_URL: postgres://hiveit:${POSTGRES_PASSWORD:-hiveit}@postgres:5432/hiveit
+      HIVEIT_CLICKHOUSE_URL: http://clickhouse:8123
+      HIVEIT_CLICKHOUSE_USER: hiveit
+      HIVEIT_CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-hiveit}
+      HIVEIT_CLICKHOUSE_DATABASE: hiveit
+      HIVEIT_ADMIN_TOKEN: ${HIVEIT_ADMIN_TOKEN:?Set HIVEIT_ADMIN_TOKEN in .env (copy .env.example)}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      clickhouse:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: hiveit
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hiveit}
+      POSTGRES_DB: hiveit
+    ports:
+      # Host port 5433: dev machines commonly run a native Postgres on 5432.
+      - "5433:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hiveit -d hiveit"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.8
+    environment:
+      CLICKHOUSE_USER: hiveit
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-hiveit}
+      CLICKHOUSE_DB: hiveit
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    ports:
+      # HTTP interface only; the Node client does not use the native port.
+      - "8123:8123"
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    healthcheck:
+      test: ["CMD-SHELL", "wget --spider -q http://127.0.0.1:8123/ping || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  postgres-data:
+  clickhouse-data:

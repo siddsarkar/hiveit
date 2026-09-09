@@ -1,0 +1,47 @@
+# syntax=docker/dockerfile:1
+# Builds the hiveit service image from the repo root: `docker build .`
+ARG NODE_VERSION=24
+ARG PNPM_VERSION=11.21.0
+
+FROM node:${NODE_VERSION}-alpine AS base
+ARG PNPM_VERSION
+RUN npm install -g pnpm@${PNPM_VERSION}
+# Registry fetches through Docker NAT can flake; retry hard and go easy on it.
+ENV npm_config_fetch_retries=5 \
+    npm_config_fetch_retry_maxtimeout=60000 \
+    npm_config_network_concurrency=6
+WORKDIR /repo
+
+# Manifests only, so dependency layers are cached until a package.json changes.
+FROM base AS manifests
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
+COPY apps/api/package.json apps/api/
+COPY tooling/tsconfig/package.json tooling/tsconfig/
+
+FROM manifests AS build
+# --ignore-scripts: no husky/.git in the image.
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+    pnpm install --store-dir /pnpm/store --frozen-lockfile --ignore-scripts --filter @hiveit/api...
+COPY tooling/tsconfig/ tooling/tsconfig/
+COPY apps/api/ apps/api/
+RUN pnpm --filter @hiveit/api build
+
+FROM manifests AS prod-deps
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+    pnpm install --store-dir /pnpm/store --frozen-lockfile --ignore-scripts --prod --filter @hiveit/api...
+
+FROM node:${NODE_VERSION}-alpine AS runtime
+ENV NODE_ENV=production
+WORKDIR /app
+# pnpm's node_modules use relative symlinks, so copying both trees keeps them valid.
+COPY --from=prod-deps /repo/node_modules ./node_modules
+COPY --from=prod-deps /repo/apps/api/node_modules ./apps/api/node_modules
+COPY --from=prod-deps /repo/apps/api/package.json ./apps/api/package.json
+COPY --from=build /repo/apps/api/dist ./apps/api/dist
+COPY --from=build /repo/apps/api/migrations ./apps/api/migrations
+WORKDIR /app/apps/api
+USER node
+EXPOSE 3000
+HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=5 \
+  CMD wget -qO- http://127.0.0.1:3000/health || exit 1
+CMD ["node", "dist/index.js"]
