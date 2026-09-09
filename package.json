@@ -1,0 +1,28 @@
+{
+  "name": "hiveit",
+  "private": true,
+  "description": "Self-hosted product analytics: one container, one line in your backend.",
+  "packageManager": "pnpm@11.21.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:integration": "turbo run test:integration",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
+    "smoke": "node scripts/smoke.mjs",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.5.12",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.5.0",
+    "turbo": "^2.10.12",
+    "typescript": "~7.0.2"
+  }
+}
