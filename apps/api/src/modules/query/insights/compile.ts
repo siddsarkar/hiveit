@@ -1,4 +1,4 @@
-import type { Interval, Measure, PropertyFilter, ResolvedInsightsQuery } from "./spec.ts";
+import type { Interval, PropertyFilter, ResolvedInsightsQuery } from "./spec.ts";
 
 export type QueryParamValue = string | number | readonly string[];
 
@@ -16,11 +16,6 @@ const INTERVAL_SQL: Readonly<Record<Interval, string>> = {
   day: "INTERVAL 1 DAY",
   week: "INTERVAL 1 WEEK",
   month: "INTERVAL 1 MONTH",
-};
-
-const MEASURE_SQL: Readonly<Record<Measure, string>> = {
-  total: "count()",
-  unique_users: "uniqExact(distinct_id)",
 };
 
 type ComparisonOperator = Extract<PropertyFilter, { value: string }>["operator"];
@@ -65,6 +60,21 @@ function filterSql(
   return comparisonSql(filter.operator, propertyValueSql(propertyParam), valueParam);
 }
 
+/**
+ * A user is a person where one is known, else the raw distinct id. The
+ * prefixes keep the two namespaces apart. `m` is the mapping join alias;
+ * an unmatched LEFT JOIN row has an empty distinct_id.
+ */
+const PERSON_KEY_SQL =
+  "if(empty(m.distinct_id), concat('d:', e.distinct_id), concat('p:', toString(m.person_id)))";
+
+const MAPPING_SUBQUERY_SQL = [
+  "  SELECT distinct_id, argMax(person_id, version) AS person_id",
+  "  FROM person_distinct_ids",
+  "  WHERE project_id = {project_id:UUID}",
+  "  GROUP BY distinct_id",
+].join("\n");
+
 export function compileInsightsQuery(
   projectId: string,
   query: ResolvedInsightsQuery,
@@ -85,46 +95,74 @@ export function compileInsightsQuery(
   ];
   const where = conditions.join("\n  AND ");
   const bucketSql = `toUnixTimestamp64Milli(toDateTime64(toStartOfInterval(timestamp, ${INTERVAL_SQL[query.interval]}), 3, 'UTC'))`;
-  const measureSql = MEASURE_SQL[query.measure];
 
-  if (query.breakdown === null) {
-    const sql = [
+  const lines: string[] = [];
+  let breakdownSql: string | null = null;
+  if (query.breakdown !== null) {
+    params.breakdown_property = query.breakdown.property;
+    params.breakdown_limit = query.breakdown.limit;
+    breakdownSql = propertyValueSql("breakdown_property");
+    lines.push(
+      "WITH top_breakdown_values AS (",
+      `  SELECT ${breakdownSql} AS breakdown_value`,
+      "  FROM events FINAL",
+      `  WHERE ${where}`,
+      "  GROUP BY breakdown_value",
+      "  ORDER BY count() DESC, breakdown_value ASC",
+      "  LIMIT {breakdown_limit:UInt32}",
+      ")",
+    );
+  }
+  const groupBy =
+    breakdownSql === null ? "bucket_ms, event_name" : "bucket_ms, event_name, breakdown_value";
+  const orderBy =
+    breakdownSql === null
+      ? "bucket_ms ASC, event_name ASC"
+      : "bucket_ms ASC, event_name ASC, breakdown_value ASC";
+  const eventWhere =
+    breakdownSql === null
+      ? where
+      : `${where}\n  AND ${breakdownSql} IN (SELECT breakdown_value FROM top_breakdown_values)`;
+  const breakdownColumn = breakdownSql === null ? [] : [`  ${breakdownSql} AS breakdown_value,`];
+
+  if (query.measure === "total") {
+    lines.push(
       "SELECT",
       `  ${bucketSql} AS bucket_ms,`,
       "  event_name,",
-      `  ${measureSql} AS value`,
+      ...breakdownColumn,
+      "  count() AS value",
       "FROM events FINAL",
-      `WHERE ${where}`,
-      "GROUP BY bucket_ms, event_name",
-      "ORDER BY bucket_ms ASC, event_name ASC",
+      `WHERE ${eventWhere}`,
+      `GROUP BY ${groupBy}`,
+      `ORDER BY ${orderBy}`,
       "LIMIT {row_limit:UInt32}",
-    ].join("\n");
-    return { sql, params };
+    );
+    return { sql: lines.join("\n"), params };
   }
 
-  params.breakdown_property = query.breakdown.property;
-  params.breakdown_limit = query.breakdown.limit;
-  const breakdownSql = propertyValueSql("breakdown_property");
-  const sql = [
-    "WITH top_breakdown_values AS (",
-    `  SELECT ${breakdownSql} AS breakdown_value`,
-    "  FROM events FINAL",
-    `  WHERE ${where}`,
-    "  GROUP BY breakdown_value",
-    "  ORDER BY count() DESC, breakdown_value ASC",
-    "  LIMIT {breakdown_limit:UInt32}",
-    ")",
+  // unique_users: resolve each event's distinct id to a person before counting.
+  lines.push(
     "SELECT",
-    `  ${bucketSql} AS bucket_ms,`,
+    "  bucket_ms,",
     "  event_name,",
-    `  ${breakdownSql} AS breakdown_value,`,
-    `  ${measureSql} AS value`,
-    "FROM events FINAL",
-    `WHERE ${where}`,
-    `  AND ${breakdownSql} IN (SELECT breakdown_value FROM top_breakdown_values)`,
-    "GROUP BY bucket_ms, event_name, breakdown_value",
-    "ORDER BY bucket_ms ASC, event_name ASC, breakdown_value ASC",
+    ...(breakdownSql === null ? [] : ["  breakdown_value,"]),
+    `  uniqExact(${PERSON_KEY_SQL}) AS value`,
+    "FROM (",
+    "  SELECT",
+    `    ${bucketSql} AS bucket_ms,`,
+    "    event_name,",
+    ...breakdownColumn.map((line) => `  ${line}`),
+    "    distinct_id",
+    "  FROM events FINAL",
+    `  WHERE ${eventWhere.replaceAll("\n", "\n  ")}`,
+    ") AS e",
+    "LEFT JOIN (",
+    MAPPING_SUBQUERY_SQL,
+    ") AS m ON e.distinct_id = m.distinct_id",
+    `GROUP BY ${groupBy}`,
+    `ORDER BY ${orderBy}`,
     "LIMIT {row_limit:UInt32}",
-  ].join("\n");
-  return { sql, params };
+  );
+  return { sql: lines.join("\n"), params };
 }

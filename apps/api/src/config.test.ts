@@ -42,7 +42,8 @@ describe("loadConfig", () => {
       flushBatchSize: 1000,
       maxBufferedEvents: 100_000,
     });
-    expect(config.rateLimit).toEqual({ max: 600, windowMs: 60_000 });
+    expect(config.identity).toEqual({ mirrorPollIntervalMs: 5000, mirrorOverlapMs: 60_000 });
+    expect(config.rateLimit).toEqual({ max: 3000, windowMs: 60_000 });
   });
 
   it("coerces numbers and booleans from strings", () => {

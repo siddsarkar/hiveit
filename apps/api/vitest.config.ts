@@ -19,13 +19,15 @@ export default defineConfig({
         "src/infra/**",
         "src/modules/events/clickhouse-event-store.ts",
         "src/modules/projects/postgres-repository.ts",
+        "src/modules/identity/postgres-repository.ts",
+        "src/modules/identity/clickhouse-mirror.ts",
       ],
       reporter: ["text-summary", "lcov"],
       // Ratchet: these numbers may only go up. Raise them when coverage rises.
       thresholds: {
         lines: 98,
-        functions: 96,
-        branches: 91,
+        functions: 98,
+        branches: 93,
         statements: 98,
       },
     },

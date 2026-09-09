@@ -2,6 +2,8 @@ import type { AppDependencies } from "../composition.ts";
 import { type Config, loadConfig } from "../config.ts";
 import type { AnalyticsEvent } from "../modules/events/event.ts";
 import type { EventStore } from "../modules/events/event-store.ts";
+import { InMemoryIdentityStore } from "../modules/identity/model.ts";
+import { IdentityService } from "../modules/identity/service.ts";
 import { EventBuffer, type EventBufferLogger } from "../modules/ingest/event-buffer.ts";
 import type { CreatedProjectRecord, ProjectRepository } from "../modules/projects/repository.ts";
 import { ProjectService } from "../modules/projects/service.ts";
@@ -129,9 +131,12 @@ export const silentBufferLogger: EventBufferLogger = {
   error() {},
 };
 
+const silentIdentityLogger = { info() {}, debug() {} };
+
 export interface InMemoryComposition {
   readonly deps: AppDependencies;
   readonly repository: InMemoryProjectRepository;
+  readonly identity: InMemoryIdentityStore;
   readonly store: InMemoryEventStore;
   /** Toggle to make the Postgres readiness check fail. */
   readonly readiness: { postgresError: Error | null };
@@ -145,11 +150,13 @@ export function createInMemoryDependencies(
   const now = options.now ?? (() => new Date());
   const metrics = new Metrics({ collectDefaultMetrics: false });
   const repository = new InMemoryProjectRepository(now);
+  const identity = new InMemoryIdentityStore({ now });
   const store = new InMemoryEventStore();
   const authenticator = createApiKeyAuthenticator(repository, {
     ttlMs: config.auth.apiKeyCacheTtlMs,
   });
   const projectService = new ProjectService(repository, authenticator);
+  const identityService = new IdentityService(identity, silentIdentityLogger);
   const eventBuffer = new EventBuffer(
     store,
     {
@@ -168,6 +175,7 @@ export function createInMemoryDependencies(
       metrics,
       authenticator,
       projectService,
+      identityService,
       eventStore: store,
       eventBuffer,
       readiness: {
@@ -181,6 +189,7 @@ export function createInMemoryDependencies(
       now,
     },
     repository,
+    identity,
     store,
     readiness,
     close: () => eventBuffer.close(),

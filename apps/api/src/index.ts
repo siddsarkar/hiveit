@@ -77,3 +77,5 @@ try {
   logger.fatal({ err: error }, "failed to start server");
   process.exit(1);
 }
+
+composition.jobs.start();

@@ -11,10 +11,11 @@ Customers mount a proxy route in their own app (Express, Next.js) so browser eve
 this service without CORS or ad-blocker fights. The service ingests explicit events
 (`track("signup", {...})`), stores them in ClickHouse, and answers analytics queries.
 
-Current state: roadmap steps 1 to 3 are done: monorepo skeleton, CI gate,
+Current state: roadmap steps 1 to 4 are done: monorepo skeleton, CI gate,
 `docker compose up`, ingestion, ClickHouse storage, insights query API, API-key auth, admin
 API, ops endpoints, the `@hiveit/core` SDK, the `@hiveit/express` adapter and their contract
-tests. See "Roadmap" at the bottom.
+tests, and identity (persons, `$identify`/`$create_alias` merging, person-aware
+`unique_users`). See "Roadmap" at the bottom.
 
 ## Commands
 
@@ -59,6 +60,8 @@ apps/api/                 Fastify service (the only deployable so far)
       ingest/             POST /e: schema, normalize, EventBuffer
       events/             AnalyticsEvent, EventStore interface, ClickHouse adapter
       query/insights/     spec (Zod), compile (spec -> SQL), buckets, assemble (rows -> series)
+      identity/           persons: plan (pure merge rules), model (reference impl), Postgres
+                          executor, mirror (Postgres -> ClickHouse mapping), persons route
       projects/           projects + API keys: types, repository, Postgres adapter, service, admin routes
       health/             /health, /ready
     infra/                Postgres pool, ClickHouse client, migration runners
@@ -79,7 +82,14 @@ Data flow, ingestion: SDK -> `POST /e` (write key) -> Zod -> `normalizeIncomingE
 
 Data flow, query: `POST /api/v1/query/insights` (read key) -> Zod -> `resolveInsightsQuery`
 -> `compileInsightsQuery` (pure, parameterised SQL) -> ClickHouse (`FINAL`) ->
-`assembleInsightsResult` (pure, zero-filled series).
+`assembleInsightsResult` (pure, zero-filled series). `unique_users` joins events to the
+mirrored `person_distinct_ids` mapping so merged ids count once.
+
+Data flow, identity: `$identify`/`$create_alias` in a batch -> `IdentityService.applyEvents`
+(before buffering) -> `planIdentify`/`planAlias` (pure: lookup -> actions) -> executor
+(`InMemoryIdentityStore` in tests, `PostgresIdentityRepository` in one per-project-locked
+transaction) -> `IdentityMirrorSync` polls Postgres by an `(updated_at, version)` keyset
+cursor and copies the mapping into ClickHouse (`ReplacingMergeTree(version)`).
 
 ## Conventions that shape everything
 
@@ -123,12 +133,20 @@ Data flow, query: `POST /api/v1/query/insights` (read key) -> Zod -> `resolveIns
 - **Wire fixtures** in `apps/api/test/contract/fixtures` are the SDK contract. A change
   there is a contract change and needs its own ticket; never "fix" a fixture to make a
   test pass.
+- **Identity rules live in `modules/identity/plan.ts` and nowhere else.** Executors apply
+  actions verbatim. The one rule that must survive every change: two identified persons
+  are never merged. Every identity command is idempotent. Person mapping timestamps are
+  millisecond precision on purpose (the mirror cursor round-trips through JavaScript dates).
 
 ## Testing rules
 
 - Tests are part of the change, not a follow-up. Write or update them first.
 - **Unit tests** sit next to the code (`*.test.ts`) and cover pure logic: buffer, compiler,
   bucketing, assembly, config, key codec, auth cache.
+- **Property-based tests** (fast-check) drive the identity planner through the in-memory
+  model with random command sequences (`plan.test.ts`), and the integration suite runs the
+  same sequences against Postgres and requires identical states (`identity.test.ts`). New
+  identity behaviour needs a property, not just an example.
 - **API tests** (`test/api`) drive the real Fastify app with `app.inject()` over the
   in-memory graph. Cover: happy path, invalid input, missing/wrong key, not found, limits.
 - **Integration tests** (`test/integration`) hit real Postgres and ClickHouse and are the
@@ -164,7 +182,7 @@ multi-node ClickHouse topology.
 3. `@hiveit/core` SDK + `@hiveit/express` adapter + contract test against a real service.
    **Done.**
 4. Identity: `distinct_id`, `anonymous_id`, `identify()` merges, `alias()`; persons in
-   Postgres; property-based tests for the merge logic before any UI.
+   Postgres; property-based tests for the merge logic before any UI. **Done.**
 5. Query API: funnels (ordered, conversion window) and retention (cohort grid), each a pure
    `QuerySpec -> SQL` function like insights. Then the dashboard (Next.js, served from this
    container), one chart type at a time.

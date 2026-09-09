@@ -8,6 +8,7 @@ import {
 import type { AppDependencies } from "./composition.ts";
 import type { Config } from "./config.ts";
 import { healthRoutes } from "./modules/health/routes.ts";
+import { personRoutes } from "./modules/identity/routes.ts";
 import { ingestRoutes } from "./modules/ingest/routes.ts";
 import { adminRoutes } from "./modules/projects/routes.ts";
 import { insightsRoutes } from "./modules/query/insights/routes.ts";
@@ -54,11 +55,13 @@ export async function buildApp({ config, deps, logger }: AppOptions) {
 
   const app = base.withTypeProvider<ZodTypeProvider>();
   const rateLimit = { max: config.rateLimit.max, timeWindow: config.rateLimit.windowMs };
+  const requireReadKey = requireApiKey(deps.authenticator, "read");
 
   await app.register(healthRoutes({ readiness: deps.readiness }));
   await app.register(
     ingestRoutes({
       eventBuffer: deps.eventBuffer,
+      identityService: deps.identityService,
       metrics: deps.metrics,
       maxEventsPerRequest: config.ingest.maxEventsPerRequest,
       requireWriteKey: requireApiKey(deps.authenticator, "write"),
@@ -66,12 +69,9 @@ export async function buildApp({ config, deps, logger }: AppOptions) {
       now: deps.now,
     }),
   );
+  await app.register(insightsRoutes({ eventStore: deps.eventStore, requireReadKey, rateLimit }));
   await app.register(
-    insightsRoutes({
-      eventStore: deps.eventStore,
-      requireReadKey: requireApiKey(deps.authenticator, "read"),
-      rateLimit,
-    }),
+    personRoutes({ identityService: deps.identityService, requireReadKey, rateLimit }),
   );
   await app.register(
     adminRoutes({

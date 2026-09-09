@@ -48,12 +48,34 @@ describe("compileInsightsQuery", () => {
     expect(sql).toContain("timestamp < fromUnixTimestamp64Milli({to_ms:Int64}, 'UTC')");
     expect(sql).toContain("GROUP BY bucket_ms, event_name\n");
     expect(sql).not.toContain("breakdown");
+    expect(sql).not.toContain("person_distinct_ids");
     expect(sql).toContain("LIMIT {row_limit:UInt32}");
   });
 
-  it("uses exact distinct counting for unique users", () => {
+  it("counts unique users as persons, falling back to the distinct id", () => {
     const { sql } = compileInsightsQuery(TEST_PROJECT_ID, { ...query, measure: "unique_users" });
-    expect(sql).toContain("uniqExact(distinct_id) AS value");
+    expect(sql).toContain(
+      "uniqExact(if(empty(m.distinct_id), concat('d:', e.distinct_id), concat('p:', toString(m.person_id)))) AS value",
+    );
+    expect(sql).toContain("LEFT JOIN (");
+    expect(sql).toContain("SELECT distinct_id, argMax(person_id, version) AS person_id");
+    expect(sql).toContain("FROM person_distinct_ids");
+    expect(sql).toContain("WHERE project_id = {project_id:UUID}");
+    expect(sql).toContain(") AS m ON e.distinct_id = m.distinct_id");
+    expect(sql).toContain("  FROM events FINAL");
+    expect(sql).toContain("GROUP BY bucket_ms, event_name\n");
+  });
+
+  it("combines unique users with a breakdown", () => {
+    const { sql } = compileInsightsQuery(TEST_PROJECT_ID, {
+      ...query,
+      measure: "unique_users",
+      breakdown: { property: "plan", limit: 25 },
+    });
+    expect(sql).toMatch(/^WITH top_breakdown_values AS \(/);
+    expect(sql).toContain("  breakdown_value,\n  uniqExact(");
+    expect(sql).toContain("IN (SELECT breakdown_value FROM top_breakdown_values)");
+    expect(sql).toContain("GROUP BY bucket_ms, event_name, breakdown_value");
   });
 
   it.each([

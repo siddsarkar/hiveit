@@ -1,4 +1,5 @@
 import { Counter, collectDefaultMetrics, Gauge, Histogram, Registry } from "prom-client";
+import type { IdentityMirrorMetrics } from "../modules/identity/mirror.ts";
 
 /**
  * The subset of metrics the ingestion buffer reports, kept as an interface so
@@ -10,13 +11,6 @@ export interface IngestMetrics {
   flushFailed(): void;
   eventsDropped(count: number): void;
 }
-
-export const noopIngestMetrics: IngestMetrics = {
-  eventsReceived() {},
-  flushSucceeded() {},
-  flushFailed() {},
-  eventsDropped() {},
-};
 
 export interface HttpRequestLabels {
   readonly method: string;
@@ -31,7 +25,7 @@ interface MetricsOptions {
 
 const PREFIX = "hiveit_";
 
-export class Metrics implements IngestMetrics {
+export class Metrics implements IngestMetrics, IdentityMirrorMetrics {
   readonly registry: Registry;
   private readonly httpRequestDuration: Histogram<"method" | "route" | "status_code">;
   private readonly ingestEventsReceived: Counter;
@@ -39,6 +33,8 @@ export class Metrics implements IngestMetrics {
   private readonly ingestFlushFailures: Counter;
   private readonly ingestEventsDropped: Counter;
   private readonly ingestFlushDuration: Histogram;
+  private readonly identityMirrorRows: Counter;
+  private readonly identityMirrorFailures: Counter;
 
   constructor(options: MetricsOptions = {}) {
     this.registry = new Registry();
@@ -78,6 +74,16 @@ export class Metrics implements IngestMetrics {
       buckets: [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10],
       registers: [this.registry],
     });
+    this.identityMirrorRows = new Counter({
+      name: `${PREFIX}identity_mirror_rows_total`,
+      help: "Distinct id mapping rows copied from Postgres to ClickHouse",
+      registers: [this.registry],
+    });
+    this.identityMirrorFailures = new Counter({
+      name: `${PREFIX}identity_mirror_failures_total`,
+      help: "Identity mirror passes that failed (retried next interval)",
+      registers: [this.registry],
+    });
   }
 
   observeHttpRequest(labels: HttpRequestLabels, durationSeconds: number): void {
@@ -113,6 +119,14 @@ export class Metrics implements IngestMetrics {
 
   eventsDropped(count: number): void {
     this.ingestEventsDropped.inc(count);
+  }
+
+  mirrorCopied(count: number): void {
+    this.identityMirrorRows.inc(count);
+  }
+
+  mirrorFailed(): void {
+    this.identityMirrorFailures.inc();
   }
 
   get contentType(): string {
