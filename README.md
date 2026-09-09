@@ -7,8 +7,9 @@ land in ClickHouse, and come back as insights. No third-party services, no data 
 your infrastructure.
 
 **Status:** early. The service (ingestion, storage, insights query, auth, admin API,
-operations endpoints) is in place. SDKs, identity merging, funnels/retention and the
-dashboard are next; see the roadmap in [AGENTS.md](AGENTS.md).
+operations endpoints) and the first SDKs (`@hiveit/core`, `@hiveit/express`) are in place.
+Identity merging, funnels/retention, the dashboard and the Next.js/browser SDKs are next;
+see the roadmap in [AGENTS.md](AGENTS.md).
 
 ## Quick start
 
@@ -65,6 +66,32 @@ curl -s -X POST http://localhost:3000/api/v1/query/insights \
 
 `pnpm smoke` runs exactly this flow against the running stack and checks that re-sending a
 batch does not double count.
+
+## SDKs
+
+The one line in your backend, with Express:
+
+```ts
+import { createClient, hiveit, hiveitProxy } from "@hiveit/express";
+
+const client = createClient({ endpoint: "http://hiveit:3000/e", apiKey: process.env.HIVEIT_WRITE_KEY });
+app.use("/api/hiveit", hiveitProxy({ target: "http://hiveit:3000", apiKey: process.env.HIVEIT_WRITE_KEY }));
+app.use(hiveit({ client, distinctId: (req) => req.user?.id }));
+
+app.post("/orders", (req, res) => {
+  req.hiveit.track("order_placed", { total: 4200 });
+  res.sendStatus(201);
+});
+```
+
+Browsers send events to `/api/hiveit/e` on your own domain (no CORS, no ad-blocked
+third-party host) and the proxy attaches the write key. `@hiveit/core` is the
+zero-dependency client underneath: batching, retries with back-off, a bounded offline queue,
+and `identify`/`alias`/`reset` semantics. See `packages/core` and `packages/express`.
+
+Every SDK is held to the service by contract tests (`apps/api/test/contract`): a scripted
+scenario must produce the pinned wire payload, and the real HTTP service must store exactly
+what that payload describes.
 
 ## HTTP API
 
@@ -150,5 +177,5 @@ pnpm test:integration           # adapters against the real databases
 ```
 
 Stack: pnpm workspaces + Turborepo, TypeScript 7 (native), Fastify 5, Zod 4, Postgres 18,
-ClickHouse 26.8, Vitest 5, Biome. Conventions, layering and the roadmap are in
-[AGENTS.md](AGENTS.md).
+ClickHouse 26.8, Vitest 5, Biome, tsdown for the publishable SDK packages. Conventions,
+layering and the roadmap are in [AGENTS.md](AGENTS.md).

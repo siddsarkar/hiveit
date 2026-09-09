@@ -11,9 +11,10 @@ Customers mount a proxy route in their own app (Express, Next.js) so browser eve
 this service without CORS or ad-blocker fights. The service ingests explicit events
 (`track("signup", {...})`), stores them in ClickHouse, and answers analytics queries.
 
-Current phase: **Phase 1 (the service)**, steps 1 and 2 of the roadmap are done: monorepo
-skeleton, CI gate, `docker compose up`, ingestion, ClickHouse storage, insights query API,
-API-key auth, admin API, ops endpoints. See "Roadmap" at the bottom.
+Current state: roadmap steps 1 to 3 are done: monorepo skeleton, CI gate,
+`docker compose up`, ingestion, ClickHouse storage, insights query API, API-key auth, admin
+API, ops endpoints, the `@hiveit/core` SDK, the `@hiveit/express` adapter and their contract
+tests. See "Roadmap" at the bottom.
 
 ## Commands
 
@@ -64,9 +65,12 @@ apps/api/                 Fastify service (the only deployable so far)
     observability/        pino logger, prom-client metrics
     testing/              in-memory doubles + fixtures (not shipped)
   test/api/               HTTP tests via app.inject() over the in-memory graph
+  test/contract/          SDK <-> service contract tests with pinned wire fixtures
   test/integration/       real Postgres + ClickHouse, throwaway database per file
+packages/core/            @hiveit/core: zero-dependency client (batcher, transport, identity)
+packages/express/         @hiveit/express: req.hiveit middleware + browser proxy route
 scripts/smoke.mjs         compose smoke test (also runs in CI)
-tooling/tsconfig/         shared tsconfig bases
+tooling/tsconfig/         shared tsconfig bases (node.json for apps, library.json for packages)
 ```
 
 Data flow, ingestion: SDK -> `POST /e` (write key) -> Zod -> `normalizeIncomingEvent` ->
@@ -111,6 +115,14 @@ Data flow, query: `POST /api/v1/query/insights` (read key) -> Zod -> `resolveIns
   limits, helmet headers, body limits, timestamps clamped, unknown fields rejected.
 - **Dependencies**: prefer the platform (Node 24 has fetch, type stripping, test-free
   timers). pnpm enforces a minimum release age; a brand-new version may be rejected.
+- **SDK packages** (`packages/*`) ship TypeScript source inside the workspace (`exports`
+  points at `src/index.ts`; `publishConfig` swaps in `dist/` for publishing, built by
+  tsdown as ESM + CJS with types). `@hiveit/core` has zero runtime dependencies and must
+  stay isomorphic (no Node-only APIs). SDKs never throw after construction; every problem
+  goes to `onError`. Adapters wrap `HiveitClient`; they do not reimplement queueing.
+- **Wire fixtures** in `apps/api/test/contract/fixtures` are the SDK contract. A change
+  there is a contract change and needs its own ticket; never "fix" a fixture to make a
+  test pass.
 
 ## Testing rules
 
@@ -121,6 +133,9 @@ Data flow, query: `POST /api/v1/query/insights` (read key) -> Zod -> `resolveIns
   in-memory graph. Cover: happy path, invalid input, missing/wrong key, not found, limits.
 - **Integration tests** (`test/integration`) hit real Postgres and ClickHouse and are the
   only place adapters and SQL are trusted. They create and drop a database per file.
+- **Contract tests** (`test/contract`) run each SDK against the real HTTP service (in
+  process, in-memory stores) with a deterministic clock and id generator: the SDK's output
+  must equal the pinned fixture, and the stored events must match what it describes.
 - **Smoke** (`scripts/smoke.mjs`) proves the compose stack end to end, including dedup.
 - Coverage thresholds in `apps/api/vitest.config.ts` are a ratchet: raise them when
   coverage rises, never lower them.
@@ -131,7 +146,7 @@ Data flow, query: `POST /api/v1/query/insights` (read key) -> Zod -> `resolveIns
 
 - Applied migration files, the ClickHouse `events` sort key or engine.
 - Public wire contracts: `POST /e` body, the error envelope, the insights response, key
-  prefixes (`hvw_`, `hvr_`).
+  prefixes (`hvw_`, `hvr_`), the contract fixtures, and the public API of `@hiveit/core`.
 - `.github/workflows/ci.yml`, `biome.json`, `tooling/tsconfig/*`, this file.
 - Coverage thresholds (downward).
 - Anything under `docker-compose.yml`/`Dockerfile` that changes ports or credentials.
@@ -147,6 +162,7 @@ multi-node ClickHouse topology.
 1. Monorepo skeleton, CI gate, docker compose that boots. **Done.**
 2. Ingest + ClickHouse storage + a curl-able insights query. **Done.**
 3. `@hiveit/core` SDK + `@hiveit/express` adapter + contract test against a real service.
+   **Done.**
 4. Identity: `distinct_id`, `anonymous_id`, `identify()` merges, `alias()`; persons in
    Postgres; property-based tests for the merge logic before any UI.
 5. Query API: funnels (ordered, conversion window) and retention (cohort grid), each a pure

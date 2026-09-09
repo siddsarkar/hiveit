@@ -1,0 +1,22 @@
+{
+  "events": [
+    {
+      "event_id": "00000000-0000-4000-8000-000000000001",
+      "event": "$identify",
+      "distinct_id": "user-42",
+      "timestamp": "2026-09-10T12:00:00.000Z",
+      "properties": {
+        "$anon_distinct_id": "anon-1",
+        "$set": { "plan": "pro" }
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-000000000002",
+      "event": "signup",
+      "distinct_id": "user-42",
+      "timestamp": "2026-09-10T12:00:00.000Z",
+      "properties": { "method": "email" }
+    }
+  ],
+  "sdk": { "name": "@hiveit/express", "version": "<version>" }
+}

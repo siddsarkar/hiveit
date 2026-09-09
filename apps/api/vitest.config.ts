@@ -4,7 +4,7 @@ import { defineConfig } from "vitest/config";
 // Postgres/ClickHouse live in vitest.integration.config.ts.
 export default defineConfig({
   test: {
-    include: ["src/**/*.test.ts", "test/api/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "test/api/**/*.test.ts", "test/contract/**/*.test.ts"],
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts"],
