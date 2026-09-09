@@ -1,4 +1,4 @@
-import { enumerateBuckets } from "./buckets.ts";
+import { enumerateBuckets } from "../shared/buckets.ts";
 import type { InsightsResult, InsightsRow, InsightsSeries, ResolvedInsightsQuery } from "./spec.ts";
 
 interface SeriesAccumulator {

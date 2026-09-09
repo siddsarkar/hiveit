@@ -8,7 +8,9 @@ import { EventBuffer, type EventBufferLogger } from "../modules/ingest/event-buf
 import type { CreatedProjectRecord, ProjectRepository } from "../modules/projects/repository.ts";
 import { ProjectService } from "../modules/projects/service.ts";
 import type { ApiKey, NewApiKey, NewProject, Project } from "../modules/projects/types.ts";
+import type { FunnelRow, ResolvedFunnelQuery } from "../modules/query/funnels/spec.ts";
 import type { InsightsRow, ResolvedInsightsQuery } from "../modules/query/insights/spec.ts";
+import type { ResolvedRetentionQuery, RetentionRow } from "../modules/query/retention/spec.ts";
 import { Metrics } from "../observability/metrics.ts";
 import { createApiKeyAuthenticator } from "../plugins/auth.ts";
 
@@ -101,7 +103,11 @@ function withoutHash(key: StoredApiKey): ApiKey {
 export class InMemoryEventStore implements EventStore {
   readonly inserted: AnalyticsEvent[] = [];
   readonly insightsQueries: Array<{ projectId: string; query: ResolvedInsightsQuery }> = [];
+  readonly funnelQueries: Array<{ projectId: string; query: ResolvedFunnelQuery }> = [];
+  readonly retentionQueries: Array<{ projectId: string; query: ResolvedRetentionQuery }> = [];
   insightsRows: InsightsRow[] = [];
+  funnelRows: FunnelRow[] = [];
+  retentionRows: RetentionRow[] = [];
   /** When set, inserts reject with this error. */
   insertError: Error | null = null;
   /** When set, ping rejects with this error. */
@@ -117,6 +123,16 @@ export class InMemoryEventStore implements EventStore {
   async queryInsights(projectId: string, query: ResolvedInsightsQuery): Promise<InsightsRow[]> {
     this.insightsQueries.push({ projectId, query });
     return this.insightsRows;
+  }
+
+  async queryFunnel(projectId: string, query: ResolvedFunnelQuery): Promise<FunnelRow[]> {
+    this.funnelQueries.push({ projectId, query });
+    return this.funnelRows;
+  }
+
+  async queryRetention(projectId: string, query: ResolvedRetentionQuery): Promise<RetentionRow[]> {
+    this.retentionQueries.push({ projectId, query });
+    return this.retentionRows;
   }
 
   async ping(): Promise<void> {

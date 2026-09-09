@@ -1,80 +1,52 @@
 import { z } from "zod";
-import { countBuckets } from "./buckets.ts";
+import { countBuckets } from "../shared/buckets.ts";
+import {
+  dateRangeSchema,
+  eventNameSchema,
+  INTERVALS,
+  type Interval,
+  type PropertyFilter,
+  parseDateRange,
+  propertyFiltersSchema,
+  propertyNameSchema,
+  refineDateRange,
+} from "../shared/schema.ts";
 
-export const INTERVALS = ["hour", "day", "week", "month"] as const;
-export type Interval = (typeof INTERVALS)[number];
+export { INTERVALS, type Interval, type PropertyFilter };
 
 export const MEASURES = ["total", "unique_users"] as const;
 export type Measure = (typeof MEASURES)[number];
 
 export const MAX_SERIES_EVENTS = 10;
-export const MAX_FILTERS = 20;
-export const MAX_DATE_RANGE_DAYS = 366;
 /** Caps response size: roughly 83 days hourly; day/week/month never hit it within the range cap. */
 export const MAX_BUCKETS = 2000;
 export const DEFAULT_BREAKDOWN_LIMIT = 25;
 export const MAX_BREAKDOWN_LIMIT = 100;
 
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
-
-const propertyName = z.string().min(1).max(200);
-
-const propertyFilterSchema = z.discriminatedUnion("operator", [
-  z.strictObject({
-    property: propertyName,
-    operator: z.enum(["eq", "neq", "contains", "not_contains"]),
-    value: z.string().max(1000),
-  }),
-  z.strictObject({
-    property: propertyName,
-    operator: z.enum(["is_set", "is_not_set"]),
-  }),
-]);
-
-export type PropertyFilter = z.output<typeof propertyFilterSchema>;
-
 /** Public request body for POST /api/v1/query/insights. */
 export const insightsQuerySchema = z
   .strictObject({
     events: z
-      .array(z.strictObject({ name: z.string().min(1).max(200) }))
+      .array(z.strictObject({ name: eventNameSchema }))
       .min(1)
       .max(MAX_SERIES_EVENTS),
-    date_range: z.strictObject({
-      from: z.iso.datetime({ offset: true }),
-      /** Exclusive upper bound. */
-      to: z.iso.datetime({ offset: true }),
-    }),
+    date_range: dateRangeSchema,
     interval: z.enum(INTERVALS).default("day"),
     measure: z.enum(MEASURES).default("total"),
     breakdown: z
       .strictObject({
-        property: propertyName,
+        property: propertyNameSchema,
         /** Only the most frequent values (by event volume) are returned. */
         limit: z.int().min(1).max(MAX_BREAKDOWN_LIMIT).default(DEFAULT_BREAKDOWN_LIMIT),
       })
       .optional(),
-    filters: z.array(propertyFilterSchema).max(MAX_FILTERS).default([]),
+    filters: propertyFiltersSchema,
   })
   .superRefine((spec, ctx) => {
-    const from = new Date(spec.date_range.from);
-    const to = new Date(spec.date_range.to);
-    if (to.getTime() <= from.getTime()) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["date_range", "to"],
-        message: "date_range.to must be after date_range.from",
-      });
+    if (!refineDateRange(spec.date_range, ctx)) {
       return;
     }
-    if (to.getTime() - from.getTime() > MAX_DATE_RANGE_DAYS * MS_PER_DAY) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["date_range"],
-        message: `date_range may span at most ${MAX_DATE_RANGE_DAYS} days`,
-      });
-      return;
-    }
+    const { from, to } = parseDateRange(spec.date_range);
     if (countBuckets(from, to, spec.interval) > MAX_BUCKETS) {
       ctx.addIssue({
         code: "custom",
@@ -101,8 +73,7 @@ export interface ResolvedInsightsQuery {
 export function resolveInsightsQuery(query: InsightsQuery): ResolvedInsightsQuery {
   return {
     eventNames: query.events.map((event) => event.name),
-    from: new Date(query.date_range.from),
-    to: new Date(query.date_range.to),
+    ...parseDateRange(query.date_range),
     interval: query.interval,
     measure: query.measure,
     breakdown: query.breakdown ?? null,

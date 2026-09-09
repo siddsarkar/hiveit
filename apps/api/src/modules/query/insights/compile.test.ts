@@ -54,8 +54,9 @@ describe("compileInsightsQuery", () => {
 
   it("counts unique users as persons, falling back to the distinct id", () => {
     const { sql } = compileInsightsQuery(TEST_PROJECT_ID, { ...query, measure: "unique_users" });
+    expect(sql).toContain("uniqExact(person_key) AS value");
     expect(sql).toContain(
-      "uniqExact(if(empty(m.distinct_id), concat('d:', e.distinct_id), concat('p:', toString(m.person_id)))) AS value",
+      "if(empty(m.distinct_id), concat('d:', e.distinct_id), concat('p:', toString(m.person_id))) AS person_key",
     );
     expect(sql).toContain("LEFT JOIN (");
     expect(sql).toContain("SELECT distinct_id, argMax(person_id, version) AS person_id");

@@ -128,6 +128,8 @@ All bodies are JSON. Errors share one shape:
 | --- | --- | --- | --- |
 | POST | `/e` | write key | Ingest a batch (1..500 events by default). Returns `202 { accepted }`. |
 | POST | `/api/v1/query/insights` | read key | Event counts or unique users (persons) over time, with breakdown and filters. |
+| POST | `/api/v1/query/funnels` | read key | Ordered funnel: users reaching each step in sequence within a conversion window. |
+| POST | `/api/v1/query/retention` | read key | Cohort grid: users who did the start event per period and returned in later periods. |
 | GET | `/api/v1/persons?distinct_id=` | read key | The person behind a distinct id: all its ids, properties, identified flag. |
 | POST | `/api/v1/admin/projects` | admin token | Create a project with one write and one read key. |
 | GET | `/api/v1/admin/projects` | admin token | List projects. |
@@ -153,6 +155,28 @@ Insights semantics: `date_range.to` is exclusive, buckets are UTC (weeks start o
 every bucket in the range is returned (zero-filled). Breakdowns return the most frequent
 values (default 25, max 100); property values that are not strings are rendered as their
 JSON text, missing ones as `""`.
+
+Funnels count persons: a user converts by doing the steps in order (other events in between
+are fine) with the last step inside `conversion_window` (default 7 days, max 90) of the
+first. Each step may carry its own property filters. Retention groups users into cohorts by
+the period they did `start_event` in and counts how many did `return_event` (default: the
+same event) 0, 1, ... `periods - 1` periods later; return events are scanned past
+`date_range.to` so the last cohorts are complete. All three query types resolve distinct ids
+to persons, so an anonymous visit and the later login count as one user.
+
+```sh
+curl -s -X POST http://localhost:3000/api/v1/query/funnels \
+  -H "Authorization: Bearer hvr_..." -H "Content-Type: application/json" \
+  -d '{ "steps": [{ "name": "page_view" }, { "name": "signup" }, { "name": "purchase" }],
+        "date_range": { "from": "2026-09-01T00:00:00Z", "to": "2026-10-01T00:00:00Z" },
+        "conversion_window": { "value": 3, "unit": "day" } }'
+
+curl -s -X POST http://localhost:3000/api/v1/query/retention \
+  -H "Authorization: Bearer hvr_..." -H "Content-Type: application/json" \
+  -d '{ "start_event": { "name": "signup" }, "return_event": { "name": "page_view" },
+        "date_range": { "from": "2026-09-01T00:00:00Z", "to": "2026-10-01T00:00:00Z" },
+        "interval": "week", "periods": 8 }'
+```
 
 ## Configuration
 

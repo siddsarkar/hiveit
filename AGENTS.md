@@ -59,7 +59,11 @@ apps/api/                 Fastify service (the only deployable so far)
     modules/
       ingest/             POST /e: schema, normalize, EventBuffer
       events/             AnalyticsEvent, EventStore interface, ClickHouse adapter
-      query/insights/     spec (Zod), compile (spec -> SQL), buckets, assemble (rows -> series)
+      query/shared/       what every query type shares: Zod pieces, bucket maths, SQL building
+                          blocks (filters, scope, person-resolution join)
+      query/insights/     spec (Zod), compile (spec -> SQL), assemble (rows -> series)
+      query/funnels/      ordered funnel via windowFunnel; spec, compile, assemble
+      query/retention/    cohort grid; spec, compile, assemble
       identity/           persons: plan (pure merge rules), model (reference impl), Postgres
                           executor, mirror (Postgres -> ClickHouse mapping), persons route
       projects/           projects + API keys: types, repository, Postgres adapter, service, admin routes
@@ -80,10 +84,12 @@ Data flow, ingestion: SDK -> `POST /e` (write key) -> Zod -> `normalizeIncomingE
 `EventBuffer` (in-memory, size/interval flush, retry with back-off) -> ClickHouse
 `events` (ReplacingMergeTree keyed on event id).
 
-Data flow, query: `POST /api/v1/query/insights` (read key) -> Zod -> `resolveInsightsQuery`
--> `compileInsightsQuery` (pure, parameterised SQL) -> ClickHouse (`FINAL`) ->
-`assembleInsightsResult` (pure, zero-filled series). `unique_users` joins events to the
-mirrored `person_distinct_ids` mapping so merged ids count once.
+Data flow, query (same shape for insights, funnels, retention): `POST /api/v1/query/<type>`
+(read key) -> Zod spec -> `resolve*Query` (dates parsed) -> `compile*Query` (pure,
+parameterised SQL) -> ClickHouse (`FINAL`) -> `assemble*Result` (pure, dense output).
+Anything that counts users joins events to the mirrored `person_distinct_ids` mapping
+(`personResolvedSql`) so merged ids count once. A new query type is a new directory with
+those four files plus a method on `EventStore`; SQL building blocks go in `query/shared`.
 
 Data flow, identity: `$identify`/`$create_alias` in a batch -> `IdentityService.applyEvents`
 (before buffering) -> `planIdentify`/`planAlias` (pure: lookup -> actions) -> executor
@@ -106,8 +112,9 @@ cursor and copies the mapping into ClickHouse (`ReplacingMergeTree(version)`).
 - **Two composition roots**: `src/composition.ts` (real) and `src/testing/in-memory.ts`
   (fakes). A new dependency is added to both. No DI container.
 - **Storage stays behind interfaces** (`EventStore`, `ProjectRepository`). SQL lives only in
-  adapters and in `query/**/compile.ts`. User input never enters SQL text: ClickHouse
-  query parameters (`{name:Type}`) and `$n` placeholders only.
+  adapters and in `query/**/compile.ts` plus `query/shared/sql.ts`. User input never enters
+  SQL text: ClickHouse query parameters (`{name:Type}`) and `$n` placeholders only. Every
+  compiler has an injection test asserting hostile input never appears in the SQL.
 - **Migrations are immutable once applied** (checksums are verified on boot). Fix forward
   with a new file. Expand/contract only: never a change that the previous release cannot
   run against.
