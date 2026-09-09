@@ -6,6 +6,7 @@ dist/
 .next/
 out/
 *.tsbuildinfo
+next-env.d.ts
 
 # Turborepo
 .turbo/
@@ -14,6 +15,8 @@ out/
 coverage/
 test-results/
 playwright-report/
+blob-report/
+.playwright/
 
 # Env files
 .env

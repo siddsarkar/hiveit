@@ -11,11 +11,12 @@ Customers mount a proxy route in their own app (Express, Next.js) so browser eve
 this service without CORS or ad-blocker fights. The service ingests explicit events
 (`track("signup", {...})`), stores them in ClickHouse, and answers analytics queries.
 
-Current state: roadmap steps 1 to 4 are done: monorepo skeleton, CI gate,
-`docker compose up`, ingestion, ClickHouse storage, insights query API, API-key auth, admin
-API, ops endpoints, the `@hiveit/core` SDK, the `@hiveit/express` adapter and their contract
-tests, and identity (persons, `$identify`/`$create_alias` merging, person-aware
-`unique_users`). See "Roadmap" at the bottom.
+Current state: roadmap steps 1 to 5 are done: monorepo skeleton, CI gate,
+`docker compose up`, ingestion, ClickHouse storage, the three query types (trends, funnels,
+retention), the event explorer, saved reports, API-key auth, admin API, ops endpoints, the
+`@hiveit/core` SDK, the `@hiveit/express` adapter and their contract tests, identity
+(persons, `$identify`/`$create_alias` merging, person-aware `unique_users`), and the
+dashboard. See "Roadmap" at the bottom.
 
 ## Commands
 
@@ -27,9 +28,11 @@ pnpm smoke                               # end-to-end check against the running 
 
 docker compose up -d postgres clickhouse # databases only, then:
 pnpm --filter @hiveit/api dev            # API on the host with live reload (Node type stripping)
+pnpm --filter @hiveit/dashboard dev      # dashboard on :3001 (needs HIVEIT_CORS_ORIGINS on the API)
 
 pnpm lint | pnpm typecheck | pnpm test | pnpm build   # what CI runs
 pnpm check                                             # all four, in order
+HIVEIT_URL=http://localhost:3000 pnpm --filter @hiveit/dashboard test:e2e  # Playwright, real stack
 HIVEIT_TEST_POSTGRES_URL=postgres://hiveit:hiveit@localhost:5433/hiveit \
 HIVEIT_TEST_CLICKHOUSE_URL=http://hiveit:hiveit@localhost:8123 \
 pnpm test:integration                    # real databases; refuses to run without the URLs
@@ -46,7 +49,7 @@ pnpm --filter @hiveit/api exec vitest run -t "rate limits"
 ## Layout
 
 ```
-apps/api/                 Fastify service (the only deployable so far)
+apps/api/                 Fastify service; also serves the dashboard's export
   migrations/postgres/    numbered SQL, multi-statement OK, run in a transaction
   migrations/clickhouse/  numbered SQL, ONE statement per file, must be idempotent
   src/
@@ -76,6 +79,14 @@ apps/api/                 Fastify service (the only deployable so far)
   test/api/               HTTP tests via app.inject() over the in-memory graph
   test/contract/          SDK <-> service contract tests with pinned wire fixtures
   test/integration/       real Postgres + ClickHouse, throwaway database per file
+apps/dashboard/           Next.js static export the API container serves from its own origin
+  src/app/                one route per page; every page is a client component
+  src/api/                typed fetch client + React Query hooks (one hook per endpoint)
+  src/auth/               the read key: validation, masking, localStorage
+  src/components/charts/  SVG charts; scale.ts and theme.ts hold the pure parts
+  src/components/query/   the query builder pieces shared by all three builders
+  src/lib/                dates, formatting and the wire spec shapes
+  e2e/                    Playwright, against a real `docker compose up` stack
 packages/core/            @hiveit/core: zero-dependency client (batcher, transport, identity)
 packages/express/         @hiveit/express: req.hiveit middleware + browser proxy route
 scripts/smoke.mjs         compose smoke test (also runs in CI)
@@ -142,6 +153,16 @@ cursor and copies the mapping into ClickHouse (`ReplacingMergeTree(version)`).
 - **Wire fixtures** in `apps/api/test/contract/fixtures` are the SDK contract. A change
   there is a contract change and needs its own ticket; never "fix" a fixture to make a
   test pass.
+- **The dashboard is a static export, never a Node server.** It has no secrets of its own
+  and no server-side data access: it authenticates with a project read key the operator
+  pastes, and the API container serves the export from the same origin, so there is no CORS
+  in the default deployment. Anything that needs a server belongs in the API.
+- **Charts follow the data-viz rules** kept in the `dataviz` skill: categorical hues are
+  assigned by fixed slot and never cycled, sequential data uses one hue, a legend is present
+  for two or more series and absent for one, text never wears a series color, and every
+  chart ships a table view holding the same numbers. Colors are CSS custom properties in
+  `globals.css` so light and dark swap in one place; anything painted on the theme-invariant
+  ramp needs theme-invariant ink too.
 - **Identity rules live in `modules/identity/plan.ts` and nowhere else.** Executors apply
   actions verbatim. The one rule that must survive every change: two identified persons
   are never merged. Every identity command is idempotent. Person mapping timestamps are
@@ -164,6 +185,9 @@ cursor and copies the mapping into ClickHouse (`ReplacingMergeTree(version)`).
   process, in-memory stores) with a deterministic clock and id generator: the SDK's output
   must equal the pinned fixture, and the stored events must match what it describes.
 - **Smoke** (`scripts/smoke.mjs`) proves the compose stack end to end, including dedup.
+- **End-to-end** (`apps/dashboard/e2e`) drives a browser against a real `docker compose up`
+  stack: it seeds events through the Express SDK's proxy route and reads them back as a
+  trend, a funnel and a retention grid. Nothing is mocked, and it is not part of `pnpm test`.
 - Coverage thresholds in `apps/api/vitest.config.ts` are a ratchet: raise them when
   coverage rises, never lower them.
 - Tests assert behaviour and contracts, not implementation details. A test that cannot fail
@@ -194,6 +218,6 @@ multi-node ClickHouse topology.
    Postgres; property-based tests for the merge logic before any UI. **Done.**
 5. Query API: funnels (ordered, conversion window) and retention (cohort grid), each a pure
    `QuerySpec -> SQL` function like insights. Then the dashboard (Next.js, served from this
-   container), one chart type at a time.
+   container), one chart type at a time. **Done.**
 6. `@hiveit/next` and `@hiveit/browser`.
 7. Autonomous agent loop in dry-run mode; migration linter; blast-radius limits in CI.

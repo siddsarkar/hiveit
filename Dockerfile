@@ -1,5 +1,7 @@
 # syntax=docker/dockerfile:1
 # Builds the hiveit service image from the repo root: `docker build .`
+# The image contains the API and the dashboard's static export, so one
+# container serves both from one origin.
 ARG NODE_VERSION=24
 ARG PNPM_VERSION=11.21.0
 
@@ -16,22 +18,30 @@ WORKDIR /repo
 FROM base AS manifests
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY apps/api/package.json apps/api/
+COPY apps/dashboard/package.json apps/dashboard/
+COPY packages/core/package.json packages/core/
+COPY packages/express/package.json packages/express/
 COPY tooling/tsconfig/package.json tooling/tsconfig/
 
 FROM manifests AS build
 # --ignore-scripts: no husky/.git in the image.
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm install --store-dir /pnpm/store --frozen-lockfile --ignore-scripts --filter @hiveit/api...
+    pnpm install --store-dir /pnpm/store --frozen-lockfile --ignore-scripts \
+      --filter @hiveit/api... --filter @hiveit/dashboard...
 COPY tooling/tsconfig/ tooling/tsconfig/
+COPY packages/ packages/
 COPY apps/api/ apps/api/
-RUN pnpm --filter @hiveit/api build
+COPY apps/dashboard/ apps/dashboard/
+RUN pnpm --filter @hiveit/api build \
+ && NEXT_TELEMETRY_DISABLED=1 pnpm --filter @hiveit/dashboard build
 
 FROM manifests AS prod-deps
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --store-dir /pnpm/store --frozen-lockfile --ignore-scripts --prod --filter @hiveit/api...
 
 FROM node:${NODE_VERSION}-alpine AS runtime
-ENV NODE_ENV=production
+ENV NODE_ENV=production \
+    HIVEIT_DASHBOARD_DIR=/app/dashboard
 WORKDIR /app
 # pnpm's node_modules use relative symlinks, so copying both trees keeps them valid.
 COPY --from=prod-deps /repo/node_modules ./node_modules
@@ -39,6 +49,7 @@ COPY --from=prod-deps /repo/apps/api/node_modules ./apps/api/node_modules
 COPY --from=prod-deps /repo/apps/api/package.json ./apps/api/package.json
 COPY --from=build /repo/apps/api/dist ./apps/api/dist
 COPY --from=build /repo/apps/api/migrations ./apps/api/migrations
+COPY --from=build /repo/apps/dashboard/out ./dashboard
 WORKDIR /app/apps/api
 USER node
 EXPOSE 3000

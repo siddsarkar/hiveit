@@ -6,10 +6,10 @@ Explicit events (`track("signup", {...})`) flow through a route you mount in you
 land in ClickHouse, and come back as insights. No third-party services, no data leaving
 your infrastructure.
 
-**Status:** early. The service (ingestion, storage, insights query, identity merging, auth,
-admin API, operations endpoints) and the first SDKs (`@hiveit/core`, `@hiveit/express`) are
-in place. Funnels/retention, the dashboard and the Next.js/browser SDKs are next; see the
-roadmap in [AGENTS.md](AGENTS.md).
+**Status:** early but usable end to end. The service (ingestion, storage, trends, funnels,
+retention, identity merging, saved reports, auth, admin and operations endpoints), the first
+SDKs (`@hiveit/core`, `@hiveit/express`) and the dashboard all ship in one container. The
+Next.js and browser SDKs are next; see the roadmap in [AGENTS.md](AGENTS.md).
 
 ## Quick start
 
@@ -21,7 +21,8 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-The API listens on `http://localhost:3000`. Migrations run automatically on boot.
+Open `http://localhost:3000`. The same origin serves the JSON API and the dashboard, so
+there is no second service and no CORS to configure. Migrations run automatically on boot.
 
 Create a project and get its keys (the secrets are shown once):
 
@@ -66,6 +67,24 @@ curl -s -X POST http://localhost:3000/api/v1/query/insights \
 
 `pnpm smoke` runs exactly this flow against the running stack and checks that re-sending a
 batch does not double count.
+
+## Dashboard
+
+The dashboard is a static Next.js export the API container serves from its own origin. It
+asks once for a project **read key** and keeps it in your browser:
+
+- **Overview** leads with the busiest events and their volume.
+- **Trends** plots counts or unique users over time, with breakdowns and property filters.
+- **Funnels** shows how many users complete steps in order inside a conversion window.
+- **Retention** draws the cohort grid.
+- **Events** is the raw stream, and resolves the person behind any distinct id.
+- **Reports** stores queries by name so a team shares the same definitions.
+
+Every chart has a table view holding the same numbers, so nothing is only reachable by
+hovering, and light and dark themes are both first-class.
+
+To host the dashboard somewhere else, build it (`pnpm --filter @hiveit/dashboard build`),
+serve `apps/dashboard/out`, and set `HIVEIT_CORS_ORIGINS` on the API to that origin.
 
 ## SDKs
 
@@ -200,6 +219,8 @@ Everything is an environment variable; `.env.example` lists the ones you typical
 | `HIVEIT_INGEST_MAX_BUFFERED_EVENTS` | `100000` | Beyond this, `/e` answers 503. |
 | `HIVEIT_IDENTITY_MIRROR_POLL_MS` / `_OVERLAP_MS` | `5000` / `60000` | How often the person mapping is copied to ClickHouse, and how far back each pass re-reads. |
 | `HIVEIT_RATE_LIMIT_MAX` / `_WINDOW_MS` | `3000` / `60000` | Per key (or IP without a key). |
+| `HIVEIT_DASHBOARD_DIR` | set in the image | Static export to serve. Unset it to run the API alone. |
+| `HIVEIT_CORS_ORIGINS` | none | Comma-separated browser origins allowed to call the API directly. Only needed when the dashboard is hosted elsewhere. |
 | `HIVEIT_API_KEY_CACHE_TTL_MS` | `60000` | Key lookups are cached; revocation invalidates immediately in-process. |
 
 ## Operations
@@ -224,15 +245,24 @@ Requirements: Node >= 24, pnpm 11 (`corepack enable`), Docker.
 ```sh
 pnpm install
 docker compose up -d postgres clickhouse
-cp .env.example .env            # localhost URLs are already in there
-pnpm --filter @hiveit/api dev   # http://localhost:3000, restarts on change
+cp .env.example .env                  # localhost URLs are already in there
+pnpm --filter @hiveit/api dev         # http://localhost:3000, restarts on change
+pnpm --filter @hiveit/dashboard dev   # http://localhost:3001, calls the API above
 
-pnpm check                      # lint + typecheck + unit/API tests + build
+pnpm check                            # lint + typecheck + unit/API tests + build
 HIVEIT_TEST_POSTGRES_URL=postgres://hiveit:hiveit@localhost:5433/hiveit \
 HIVEIT_TEST_CLICKHOUSE_URL=http://hiveit:hiveit@localhost:8123 \
-pnpm test:integration           # adapters against the real databases
+pnpm test:integration                 # adapters against the real databases
+
+# End to end against a running stack (docker compose up):
+HIVEIT_URL=http://localhost:3000 pnpm --filter @hiveit/dashboard test:e2e
 ```
 
+A dashboard dev server on :3001 needs the API to allow its origin:
+set `HIVEIT_CORS_ORIGINS=http://localhost:3001` on the API and
+`NEXT_PUBLIC_HIVEIT_API_BASE=http://localhost:3000` for the dashboard.
+
 Stack: pnpm workspaces + Turborepo, TypeScript 7 (native), Fastify 5, Zod 4, Postgres 18,
-ClickHouse 26.8, Vitest 5, Biome, tsdown for the publishable SDK packages. Conventions,
-layering and the roadmap are in [AGENTS.md](AGENTS.md).
+ClickHouse 26.8, Next.js 16 + React 19 + Tailwind 4 for the dashboard, Vitest 5, Playwright,
+Biome, tsdown for the publishable SDK packages. Conventions, layering and the roadmap are in
+[AGENTS.md](AGENTS.md).

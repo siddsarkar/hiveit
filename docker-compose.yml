@@ -1,8 +1,10 @@
 name: hiveit
 
 # Full stack: `docker compose up -d --build`. Requires HIVEIT_ADMIN_TOKEN in .env
-# (see .env.example). For local development of the API itself, start only the
-# databases (`docker compose up -d postgres clickhouse`) and run `pnpm dev`.
+# (see .env.example). The api image serves both the JSON API and the dashboard,
+# so http://localhost:3000 is the whole product. For local development, start
+# only the databases (`docker compose up -d postgres clickhouse`) and run
+# `pnpm dev` (API) plus `pnpm --filter @hiveit/dashboard dev` (dashboard).
 services:
   api:
     build:
