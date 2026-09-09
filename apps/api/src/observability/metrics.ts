@@ -1,9 +1,9 @@
-import { Counter, collectDefaultMetrics, Gauge, Histogram, Registry } from "prom-client";
+import { Counter, collectDefaultMetrics, Gauge, Histogram, Registry } from "@prometheus-io/client";
 import type { IdentityMirrorMetrics } from "../modules/identity/mirror.ts";
 
 /**
  * The subset of metrics the ingestion buffer reports, kept as an interface so
- * the buffer is testable without prom-client.
+ * the buffer is testable without the Prometheus client.
  */
 export interface IngestMetrics {
   eventsReceived(count: number): void;

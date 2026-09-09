@@ -65,7 +65,7 @@ apps/api/                 Fastify service (the only deployable so far)
       projects/           projects + API keys: types, repository, Postgres adapter, service, admin routes
       health/             /health, /ready
     infra/                Postgres pool, ClickHouse client, migration runners
-    observability/        pino logger, prom-client metrics
+    observability/        pino logger, Prometheus metrics (@prometheus-io/client)
     testing/              in-memory doubles + fixtures (not shipped)
   test/api/               HTTP tests via app.inject() over the in-memory graph
   test/contract/          SDK <-> service contract tests with pinned wire fixtures
@@ -118,7 +118,7 @@ cursor and copies the mapping into ClickHouse (`ReplacingMergeTree(version)`).
   `noMisusedPromises` are errors. Husky runs `biome check --staged` on commit.
 - **Logging**: pino, JSON in production. Never log `Authorization`, API keys, admin tokens or
   raw event payloads. Request logs are debug-level for 2xx/3xx, info for 4xx+.
-- **Metrics**: prom-client, `hiveit_` prefix, exposed on `/metrics`. Route labels use the
+- **Metrics**: `@prometheus-io/client` (the renamed prom-client), `hiveit_` prefix, exposed on `/metrics`. Route labels use the
   route pattern, never the raw URL.
 - **Security defaults**: write keys ingest only, read keys query only, admin token for
   operator endpoints, constant-time token comparison, keys stored as SHA-256, per-key rate
