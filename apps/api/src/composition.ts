@@ -11,6 +11,8 @@ import { IdentityService } from "./modules/identity/service.ts";
 import { EventBuffer } from "./modules/ingest/event-buffer.ts";
 import { PostgresProjectRepository } from "./modules/projects/postgres-repository.ts";
 import { ProjectService } from "./modules/projects/service.ts";
+import { PostgresReportRepository } from "./modules/reports/postgres-repository.ts";
+import type { ReportRepository } from "./modules/reports/repository.ts";
 import type { Logger } from "./observability/logger.ts";
 import { Metrics } from "./observability/metrics.ts";
 import { type ApiKeyAuthenticator, createApiKeyAuthenticator } from "./plugins/auth.ts";
@@ -21,6 +23,7 @@ export interface AppDependencies {
   readonly authenticator: ApiKeyAuthenticator;
   readonly projectService: ProjectService;
   readonly identityService: IdentityService;
+  readonly reports: ReportRepository;
   readonly eventStore: EventStore;
   readonly eventBuffer: EventBuffer;
   readonly readiness: ReadinessChecks;
@@ -79,6 +82,7 @@ export function createDependencies(config: Config, logger: Logger): Composition 
     logger.child({ component: "identity-mirror" }),
     metrics,
   );
+  const reports = new PostgresReportRepository(postgresPool);
   const eventStore = new ClickHouseEventStore(clickhouseClient);
   const eventBuffer = new EventBuffer(
     eventStore,
@@ -98,6 +102,7 @@ export function createDependencies(config: Config, logger: Logger): Composition 
       authenticator,
       projectService,
       identityService,
+      reports,
       eventStore,
       eventBuffer,
       readiness: {

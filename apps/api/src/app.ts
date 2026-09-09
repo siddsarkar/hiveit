@@ -11,9 +11,11 @@ import { healthRoutes } from "./modules/health/routes.ts";
 import { personRoutes } from "./modules/identity/routes.ts";
 import { ingestRoutes } from "./modules/ingest/routes.ts";
 import { adminRoutes } from "./modules/projects/routes.ts";
+import { eventExplorerRoutes } from "./modules/query/events/routes.ts";
 import { funnelRoutes } from "./modules/query/funnels/routes.ts";
 import { insightsRoutes } from "./modules/query/insights/routes.ts";
 import { retentionRoutes } from "./modules/query/retention/routes.ts";
+import { reportRoutes } from "./modules/reports/routes.ts";
 import type { Logger } from "./observability/logger.ts";
 import { requireAdminToken, requireApiKey } from "./plugins/auth.ts";
 import { registerErrorHandling } from "./plugins/error-handler.ts";
@@ -74,6 +76,10 @@ export async function buildApp({ config, deps, logger }: AppOptions) {
   await app.register(insightsRoutes({ eventStore: deps.eventStore, requireReadKey, rateLimit }));
   await app.register(funnelRoutes({ eventStore: deps.eventStore, requireReadKey, rateLimit }));
   await app.register(retentionRoutes({ eventStore: deps.eventStore, requireReadKey, rateLimit }));
+  await app.register(
+    eventExplorerRoutes({ eventStore: deps.eventStore, requireReadKey, rateLimit, now: deps.now }),
+  );
+  await app.register(reportRoutes({ reports: deps.reports, requireReadKey, rateLimit }));
   await app.register(
     personRoutes({ identityService: deps.identityService, requireReadKey, rateLimit }),
   );

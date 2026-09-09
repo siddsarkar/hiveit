@@ -64,6 +64,8 @@ apps/api/                 Fastify service (the only deployable so far)
       query/insights/     spec (Zod), compile (spec -> SQL), assemble (rows -> series)
       query/funnels/      ordered funnel via windowFunnel; spec, compile, assemble
       query/retention/    cohort grid; spec, compile, assemble
+      query/events/       event explorer: recent raw events (cursor) and event names
+      reports/            saved reports in Postgres, spec validated per kind on write
       identity/           persons: plan (pure merge rules), model (reference impl), Postgres
                           executor, mirror (Postgres -> ClickHouse mapping), persons route
       projects/           projects + API keys: types, repository, Postgres adapter, service, admin routes

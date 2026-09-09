@@ -21,6 +21,7 @@ export default defineConfig({
         "src/modules/projects/postgres-repository.ts",
         "src/modules/identity/postgres-repository.ts",
         "src/modules/identity/clickhouse-mirror.ts",
+        "src/modules/reports/postgres-repository.ts",
       ],
       reporter: ["text-summary", "lcov"],
       // Ratchet: these numbers may only go up. Raise them when coverage rises.

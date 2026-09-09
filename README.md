@@ -131,6 +131,10 @@ All bodies are JSON. Errors share one shape:
 | POST | `/api/v1/query/funnels` | read key | Ordered funnel: users reaching each step in sequence within a conversion window. |
 | POST | `/api/v1/query/retention` | read key | Cohort grid: users who did the start event per period and returned in later periods. |
 | GET | `/api/v1/persons?distinct_id=` | read key | The person behind a distinct id: all its ids, properties, identified flag. |
+| GET | `/api/v1/events?event=&distinct_id=&before=&limit=` | read key | Recent raw events, newest first, with a `next_before` cursor. |
+| GET | `/api/v1/events/names?days=` | read key | Event names seen recently, with counts, for building queries. |
+| GET/POST | `/api/v1/reports` | read key | Saved reports (`kind`: insights, funnel, retention; `spec` validated per kind). |
+| GET/PUT/DELETE | `/api/v1/reports/:id` | read key | One saved report. |
 | POST | `/api/v1/admin/projects` | admin token | Create a project with one write and one read key. |
 | GET | `/api/v1/admin/projects` | admin token | List projects. |
 | GET | `/api/v1/admin/projects/:project_id/keys` | admin token | List keys (no secrets). |
