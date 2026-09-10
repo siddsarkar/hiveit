@@ -67,9 +67,16 @@ export function agentGitIdentity(name: string, email: string): NodeJS.ProcessEnv
   };
 }
 
-/** The reviewer's world: read, search, and a few git commands. Nothing that writes. */
+/**
+ * The reviewer's world: read, search, and a few git commands. Nothing that
+ * writes. Under the no-prompt permission mode a tool is denied unless it is
+ * allowed by name, so the read tools are listed as well as the commands.
+ */
 export const READ_ONLY_TOOLS = ["Read", "Grep", "Glob", "Bash"] as const;
 export const READ_ONLY_ALLOWED_TOOLS = [
+  "Read",
+  "Grep",
+  "Glob",
   "Bash(git diff:*)",
   "Bash(git log:*)",
   "Bash(git show:*)",

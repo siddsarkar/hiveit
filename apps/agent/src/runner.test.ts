@@ -58,7 +58,13 @@ describe("buildClaudeArgs", () => {
     );
     expect(args).toContain("--tools");
     expect(args).toContain("Read,Grep,Glob,Bash");
-    expect(args).toContain("Bash(git diff:*)");
+    // The first local run showed Read denied under dontAsk: the read tools must be allowed by name.
+    const allowed = args.slice(
+      args.indexOf("--allowedTools") + 1,
+      args.indexOf("--permission-mode"),
+    );
+    expect(allowed).toEqual(expect.arrayContaining(["Read", "Grep", "Glob", "Bash(git diff:*)"]));
+    expect(allowed).not.toContain("Edit");
     expect(args).toContain("dontAsk");
     expect(args).not.toContain("--dangerously-skip-permissions");
     expect(args).not.toContain("--model");
