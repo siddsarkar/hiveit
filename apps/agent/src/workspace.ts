@@ -10,6 +10,16 @@ import { slugify } from "./ticket.ts";
  * loop itself runs from, and a failed ticket leaves no trace once removed.
  */
 
+/**
+ * Where worktrees go unless `HIVEIT_AGENT_WORKTREES_DIR` says otherwise:
+ * inside the checkout, under `.claude/worktrees/`, which `.gitignore` excludes.
+ * They live here rather than in the OS temp directory so a run survives a temp
+ * sweep and a failed ticket is inspectable where the operator already is.
+ */
+export function defaultWorktreesDir(repoDir: string): string {
+  return join(repoDir, ".claude", "worktrees");
+}
+
 export interface Workspace {
   readonly dir: string;
   readonly branch: string;

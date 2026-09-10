@@ -1,5 +1,4 @@
 import { readFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AgentConfig } from "./config.ts";
 import { CommandGate } from "./gate.ts";
@@ -12,7 +11,7 @@ import { agentGitIdentity, ClaudeCodeRunner } from "./runner.ts";
 import { FileTicketSource } from "./tickets/file-source.ts";
 import { NotionTicketSource } from "./tickets/notion-source.ts";
 import { ReadOnlyTicketSource, type TicketSource } from "./tickets/source.ts";
-import { GitWorkspaceManager, type Workspace } from "./workspace.ts";
+import { defaultWorktreesDir, GitWorkspaceManager, type Workspace } from "./workspace.ts";
 
 /** Production wiring. Everything here has a fake on the other side of its interface. */
 export async function createLoopDeps(config: AgentConfig, log: Logger): Promise<LoopDeps> {
@@ -51,7 +50,7 @@ export async function createLoopDeps(config: AgentConfig, log: Logger): Promise<
       repoDir: config.repo.dir,
       remote: config.repo.remote,
       baseBranch: config.repo.baseBranch,
-      worktreesDir: config.repo.worktreesDir ?? join(tmpdir(), "hiveit-agent", "worktrees"),
+      worktreesDir: config.repo.worktreesDir ?? defaultWorktreesDir(config.repo.dir),
       author,
     }),
     runner: new ClaudeCodeRunner({

@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { GitWorkspaceManager, MAX_DIFF_CHARS } from "./workspace.ts";
+import { defaultWorktreesDir, GitWorkspaceManager, MAX_DIFF_CHARS } from "./workspace.ts";
 
 /**
  * A bare "remote", a clone the loop runs from, and a worktrees directory:
@@ -105,5 +105,13 @@ describe("GitWorkspaceManager", () => {
   it("keeps the loop's own checkout untouched", async () => {
     expect((await readFile(join(repo, "README.md"), "utf8")).trim()).toBe("base");
     expect(git(repo, "status", "--porcelain").trim()).toBe("");
+  });
+});
+
+describe("defaultWorktreesDir", () => {
+  it("keeps worktrees inside the checkout, where .gitignore excludes them", () => {
+    expect(defaultWorktreesDir(join("/srv", "hiveit"))).toBe(
+      join("/srv", "hiveit", ".claude", "worktrees"),
+    );
   });
 });
