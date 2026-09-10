@@ -1,0 +1,12 @@
+{
+  "events": [
+    {
+      "event_id": "00000000-0000-4000-8000-00000000b001",
+      "event": "page_view",
+      "distinct_id": "anon-browser",
+      "timestamp": "2026-09-10T12:00:00.000Z",
+      "properties": { "path": "/" }
+    }
+  ],
+  "sdk": { "name": "@hiveit/browser", "version": "0.0.0" }
+}

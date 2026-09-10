@@ -18,6 +18,15 @@ describe("Metrics", () => {
     expect(metrics.contentType).toContain("text/plain");
   });
 
+  it("counts identity mirror rows and failures", async () => {
+    const metrics = new Metrics({ collectDefaultMetrics: false });
+    metrics.mirrorCopied(4);
+    metrics.mirrorFailed();
+    const rendered = await metrics.render();
+    expect(rendered).toContain("hiveit_identity_mirror_rows_total 4");
+    expect(rendered).toContain("hiveit_identity_mirror_failures_total 1");
+  });
+
   it("labels http request durations by method, route and status", async () => {
     const metrics = new Metrics({ collectDefaultMetrics: false });
     metrics.observeHttpRequest({ method: "POST", route: "/e", statusCode: 202 }, 0.004);

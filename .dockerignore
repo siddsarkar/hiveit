@@ -3,6 +3,9 @@
 **/coverage
 **/.turbo
 **/.next
+**/out
+**/playwright-report
+**/test-results
 .git
 .github
 .husky

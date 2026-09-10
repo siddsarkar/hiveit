@@ -13,7 +13,8 @@
       "!**/.turbo",
       "!**/coverage",
       "!**/.next",
-      "!pnpm-lock.yaml"
+      "!pnpm-lock.yaml",
+      "!apps/dashboard/src/app/globals.css"
     ]
   },
   "formatter": {

@@ -1,3 +1,4 @@
+import fastifyCors from "@fastify/cors";
 import fastifyHelmet from "@fastify/helmet";
 import Fastify, { type FastifyServerOptions, LogController } from "fastify";
 import {
@@ -8,11 +9,21 @@ import {
 import type { AppDependencies } from "./composition.ts";
 import type { Config } from "./config.ts";
 import { healthRoutes } from "./modules/health/routes.ts";
+import { personRoutes } from "./modules/identity/routes.ts";
 import { ingestRoutes } from "./modules/ingest/routes.ts";
 import { adminRoutes } from "./modules/projects/routes.ts";
+import { eventExplorerRoutes } from "./modules/query/events/routes.ts";
+import { funnelRoutes } from "./modules/query/funnels/routes.ts";
 import { insightsRoutes } from "./modules/query/insights/routes.ts";
+import { retentionRoutes } from "./modules/query/retention/routes.ts";
+import { reportRoutes } from "./modules/reports/routes.ts";
 import type { Logger } from "./observability/logger.ts";
 import { requireAdminToken, requireApiKey } from "./plugins/auth.ts";
+import {
+  DASHBOARD_CSP_DIRECTIVES,
+  registerDashboard,
+  resolveDashboardDir,
+} from "./plugins/dashboard.ts";
 import { registerErrorHandling } from "./plugins/error-handler.ts";
 import { registerMetrics } from "./plugins/metrics.ts";
 import { registerRateLimit } from "./plugins/rate-limit.ts";
@@ -26,6 +37,10 @@ export interface AppOptions {
 }
 
 export async function buildApp({ config, deps, logger }: AppOptions) {
+  // Resolved before anything is registered so a bad path fails at boot.
+  const dashboardDir =
+    config.dashboard.dir === null ? null : resolveDashboardDir(config.dashboard.dir);
+
   const serverOptions: FastifyServerOptions = {
     genReqId: generateRequestId,
     trustProxy: config.server.trustProxy,
@@ -43,22 +58,34 @@ export async function buildApp({ config, deps, logger }: AppOptions) {
   base.setSerializerCompiler(serializerCompiler);
   base.decorateRequest("auth", null);
 
-  registerErrorHandling(base);
+  registerErrorHandling(base, { dashboardEnabled: dashboardDir !== null });
   registerRequestContext(base);
   registerMetrics(base, deps.metrics);
   await base.register(fastifyHelmet, {
-    // JSON API on its own origin; CSP only applies to HTML.
-    contentSecurityPolicy: false,
+    // A CSP only means something for HTML; the JSON API alone runs without one.
+    contentSecurityPolicy: dashboardDir === null ? false : { directives: DASHBOARD_CSP_DIRECTIVES },
   });
+  if (config.cors.origins.length > 0) {
+    // Only for a dashboard hosted on another origin; keys travel as bearer
+    // headers, never cookies, so no credentials are involved.
+    await base.register(fastifyCors, {
+      origin: [...config.cors.origins],
+      methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+      allowedHeaders: ["authorization", "content-type"],
+      maxAge: 600,
+    });
+  }
   await registerRateLimit(base);
 
   const app = base.withTypeProvider<ZodTypeProvider>();
   const rateLimit = { max: config.rateLimit.max, timeWindow: config.rateLimit.windowMs };
+  const requireReadKey = requireApiKey(deps.authenticator, "read");
 
   await app.register(healthRoutes({ readiness: deps.readiness }));
   await app.register(
     ingestRoutes({
       eventBuffer: deps.eventBuffer,
+      identityService: deps.identityService,
       metrics: deps.metrics,
       maxEventsPerRequest: config.ingest.maxEventsPerRequest,
       requireWriteKey: requireApiKey(deps.authenticator, "write"),
@@ -66,12 +93,15 @@ export async function buildApp({ config, deps, logger }: AppOptions) {
       now: deps.now,
     }),
   );
+  await app.register(insightsRoutes({ eventStore: deps.eventStore, requireReadKey, rateLimit }));
+  await app.register(funnelRoutes({ eventStore: deps.eventStore, requireReadKey, rateLimit }));
+  await app.register(retentionRoutes({ eventStore: deps.eventStore, requireReadKey, rateLimit }));
   await app.register(
-    insightsRoutes({
-      eventStore: deps.eventStore,
-      requireReadKey: requireApiKey(deps.authenticator, "read"),
-      rateLimit,
-    }),
+    eventExplorerRoutes({ eventStore: deps.eventStore, requireReadKey, rateLimit, now: deps.now }),
+  );
+  await app.register(reportRoutes({ reports: deps.reports, requireReadKey, rateLimit }));
+  await app.register(
+    personRoutes({ identityService: deps.identityService, requireReadKey, rateLimit }),
   );
   await app.register(
     adminRoutes({
@@ -79,6 +109,10 @@ export async function buildApp({ config, deps, logger }: AppOptions) {
       requireAdmin: requireAdminToken(config.admin.token),
     }),
   );
+  if (dashboardDir !== null) {
+    // Last, so API routes always win and only unmatched GETs fall through to files.
+    await registerDashboard(base, dashboardDir);
+  }
 
   return app;
 }

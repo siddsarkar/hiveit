@@ -4,6 +4,7 @@ import { ServiceUnavailableError } from "../../errors.ts";
 import type { IngestMetrics } from "../../observability/metrics.ts";
 import { getAuth } from "../../plugins/auth.ts";
 import type { RateLimitRouteConfig } from "../../plugins/rate-limit.ts";
+import type { IdentityService } from "../identity/service.ts";
 import type { EventBuffer } from "./event-buffer.ts";
 import { normalizeIncomingEvent } from "./normalize.ts";
 import { createIngestBatchSchema, ingestAcceptedSchema } from "./schema.ts";
@@ -13,6 +14,7 @@ export const INGEST_BODY_LIMIT_BYTES = 2 * 1024 * 1024;
 
 export interface IngestRouteDependencies {
   readonly eventBuffer: EventBuffer;
+  readonly identityService: IdentityService;
   readonly metrics: IngestMetrics;
   readonly maxEventsPerRequest: number;
   readonly requireWriteKey: onRequestAsyncHookHandler;
@@ -43,6 +45,9 @@ export function ingestRoutes(deps: IngestRouteDependencies): FastifyPluginAsyncZ
           sdk: request.body.sdk ?? null,
         };
         const events = request.body.events.map((event) => normalizeIncomingEvent(event, context));
+        // Identity first: if Postgres is down the whole batch fails and is retried,
+        // which is safe because identity commands are idempotent and dedup covers events.
+        await deps.identityService.applyEvents(events);
         const result = deps.eventBuffer.push(events);
         if (!result.accepted) {
           throw new ServiceUnavailableError("Ingestion is backlogged; retry shortly");

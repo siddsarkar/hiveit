@@ -1,0 +1,81 @@
+{
+  "events": [
+    {
+      "event_id": "00000000-0000-4000-8000-000000000002",
+      "event": "$pageview",
+      "distinct_id": "00000000-0000-4000-8000-000000000001",
+      "timestamp": "2026-09-10T12:00:00.000Z",
+      "properties": {
+        "$lib": "@hiveit/browser",
+        "$lib_version": "<version>",
+        "$utm_source": "newsletter",
+        "$current_url": "https://shop.example/pricing",
+        "$pathname": "/pricing",
+        "$referrer": "https://news.example/post",
+        "$referring_domain": "news.example",
+        "$screen_width": 2560,
+        "$screen_height": 1440,
+        "$viewport_width": 1280,
+        "$viewport_height": 720,
+        "$locale": "en-GB",
+        "$title": "Pricing"
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-000000000003",
+      "event": "$autocapture_click",
+      "distinct_id": "00000000-0000-4000-8000-000000000001",
+      "timestamp": "2026-09-10T12:00:00.000Z",
+      "properties": {
+        "$lib": "@hiveit/browser",
+        "$lib_version": "<version>",
+        "$utm_source": "newsletter",
+        "$current_url": "https://shop.example/pricing",
+        "$pathname": "/pricing",
+        "$referrer": "https://news.example/post",
+        "$referring_domain": "news.example",
+        "$screen_width": 2560,
+        "$screen_height": 1440,
+        "$viewport_width": 1280,
+        "$viewport_height": 720,
+        "$locale": "en-GB",
+        "$element_tag": "button",
+        "$element_text": "Start free trial",
+        "$element_id": "cta",
+        "$element_classes": "btn primary"
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-000000000004",
+      "event": "$identify",
+      "distinct_id": "user-42",
+      "timestamp": "2026-09-10T12:00:00.000Z",
+      "properties": {
+        "$anon_distinct_id": "00000000-0000-4000-8000-000000000001",
+        "$set": { "plan": "pro" }
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-000000000005",
+      "event": "signup",
+      "distinct_id": "user-42",
+      "timestamp": "2026-09-10T12:00:00.000Z",
+      "properties": {
+        "$lib": "@hiveit/browser",
+        "$lib_version": "<version>",
+        "$utm_source": "newsletter",
+        "$current_url": "https://shop.example/pricing",
+        "$pathname": "/pricing",
+        "$referrer": "https://news.example/post",
+        "$referring_domain": "news.example",
+        "$screen_width": 2560,
+        "$screen_height": 1440,
+        "$viewport_width": 1280,
+        "$viewport_height": 720,
+        "$locale": "en-GB",
+        "plan": "pro"
+      }
+    }
+  ],
+  "sdk": { "name": "@hiveit/browser", "version": "<version>" }
+}

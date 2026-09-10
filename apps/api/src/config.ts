@@ -24,8 +24,24 @@ const envSchema = z.object({
   HIVEIT_INGEST_FLUSH_INTERVAL_MS: positiveInt.max(60_000).default(1000),
   HIVEIT_INGEST_FLUSH_BATCH_SIZE: positiveInt.max(100_000).default(1000),
   HIVEIT_INGEST_MAX_BUFFERED_EVENTS: positiveInt.default(100_000),
-  HIVEIT_RATE_LIMIT_MAX: positiveInt.default(600),
+  HIVEIT_IDENTITY_MIRROR_POLL_MS: positiveInt.min(100).max(600_000).default(5000),
+  HIVEIT_IDENTITY_MIRROR_OVERLAP_MS: z.coerce.number().int().min(0).max(3_600_000).default(60_000),
+  // Per key. A proxy route funnels a whole site through one write key, so this
+  // is a site-level budget: 50 requests/s of up to 500 events each by default.
+  HIVEIT_RATE_LIMIT_MAX: positiveInt.default(3000),
   HIVEIT_RATE_LIMIT_WINDOW_MS: positiveInt.min(1000).default(60_000),
+  /** Directory holding the built dashboard (Next.js static export). Unset: API only. */
+  HIVEIT_DASHBOARD_DIR: z.string().min(1).optional(),
+  /** Comma-separated browser origins allowed to call the API directly (dashboard hosted elsewhere). */
+  HIVEIT_CORS_ORIGINS: z
+    .string()
+    .default("")
+    .transform((value) =>
+      value
+        .split(",")
+        .map((origin) => origin.trim())
+        .filter((origin) => origin.length > 0),
+    ),
 });
 
 export type LogLevel = (typeof LOG_LEVELS)[number];
@@ -61,9 +77,20 @@ export interface Config {
     readonly flushBatchSize: number;
     readonly maxBufferedEvents: number;
   };
+  readonly identity: {
+    readonly mirrorPollIntervalMs: number;
+    readonly mirrorOverlapMs: number;
+  };
   readonly rateLimit: {
     readonly max: number;
     readonly windowMs: number;
+  };
+  readonly dashboard: {
+    /** Absolute or cwd-relative path of the static export, or null to serve the API only. */
+    readonly dir: string | null;
+  };
+  readonly cors: {
+    readonly origins: readonly string[];
   };
 }
 
@@ -115,9 +142,19 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
       flushBatchSize: parsed.HIVEIT_INGEST_FLUSH_BATCH_SIZE,
       maxBufferedEvents: parsed.HIVEIT_INGEST_MAX_BUFFERED_EVENTS,
     },
+    identity: {
+      mirrorPollIntervalMs: parsed.HIVEIT_IDENTITY_MIRROR_POLL_MS,
+      mirrorOverlapMs: parsed.HIVEIT_IDENTITY_MIRROR_OVERLAP_MS,
+    },
     rateLimit: {
       max: parsed.HIVEIT_RATE_LIMIT_MAX,
       windowMs: parsed.HIVEIT_RATE_LIMIT_WINDOW_MS,
+    },
+    dashboard: {
+      dir: parsed.HIVEIT_DASHBOARD_DIR ?? null,
+    },
+    cors: {
+      origins: parsed.HIVEIT_CORS_ORIGINS,
     },
   };
 }

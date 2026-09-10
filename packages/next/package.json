@@ -1,0 +1,80 @@
+{
+  "name": "@hiveit/next",
+  "version": "0.1.0",
+  "description": "hiveit analytics for Next.js: a proxy route handler, a client provider with automatic pageviews, and a server-side client.",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./client": "./src/client.tsx",
+    "./server": "./src/server.ts"
+  },
+  "publishConfig": {
+    "access": "public",
+    "main": "./dist/index.cjs",
+    "module": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "import": {
+          "types": "./dist/index.d.ts",
+          "default": "./dist/index.js"
+        },
+        "require": {
+          "types": "./dist/index.d.cts",
+          "default": "./dist/index.cjs"
+        }
+      },
+      "./client": {
+        "import": {
+          "types": "./dist/client.d.ts",
+          "default": "./dist/client.js"
+        },
+        "require": {
+          "types": "./dist/client.d.cts",
+          "default": "./dist/client.cjs"
+        }
+      },
+      "./server": {
+        "import": {
+          "types": "./dist/server.d.ts",
+          "default": "./dist/server.js"
+        },
+        "require": {
+          "types": "./dist/server.d.cts",
+          "default": "./dist/server.cjs"
+        }
+      }
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --coverage",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@hiveit/browser": "workspace:^",
+    "@hiveit/core": "workspace:^"
+  },
+  "peerDependencies": {
+    "next": ">=14 <17",
+    "react": ">=18 <20"
+  },
+  "devDependencies": {
+    "@hiveit/tsconfig": "workspace:*",
+    "@types/react": "^19.2.18",
+    "@vitest/coverage-v8": "^5.0.0",
+    "next": "^16.3.4",
+    "react": "^19.2.8",
+    "tsdown": "^0.23.0",
+    "typescript": "~7.0.2",
+    "vitest": "^5.0.0"
+  }
+}

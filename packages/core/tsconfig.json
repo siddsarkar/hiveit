@@ -1,0 +1,7 @@
+{
+  "extends": "@hiveit/tsconfig/library.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM"]
+  },
+  "include": ["src", "tsdown.config.ts", "vitest.config.ts"]
+}

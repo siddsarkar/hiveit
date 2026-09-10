@@ -230,6 +230,47 @@ describe("ClickHouseEventStore", () => {
     expect(totals(excluded, await store.queryInsights(PROJECT_A, excluded))[0]?.total).toBe(0);
   });
 
+  it("lists recent events newest first with narrowing and a cursor", async () => {
+    const all = await store.listEvents(PROJECT_A, {
+      eventName: null,
+      distinctId: null,
+      before: null,
+      limit: 10,
+    });
+    expect(all.map((row) => row.timestampMs)).toEqual(
+      [...all.map((row) => row.timestampMs)].sort((a, b) => b - a),
+    );
+    expect(all).toHaveLength(6);
+    expect(all[0]).toMatchObject({ eventName: "signup", distinctId: "u4", properties: {} });
+
+    const signups = await store.listEvents(PROJECT_A, {
+      eventName: "signup",
+      distinctId: "u1",
+      before: null,
+      limit: 10,
+    });
+    expect(signups).toHaveLength(2);
+    expect(signups[0]?.properties).toEqual({ plan: "pro", country: "DE" });
+
+    const page = await store.listEvents(PROJECT_A, {
+      eventName: null,
+      distinctId: null,
+      before: new Date("2026-09-09T00:00:00Z"),
+      limit: 10,
+    });
+    expect(page.every((row) => row.timestampMs < Date.UTC(2026, 8, 9))).toBe(true);
+    expect(page).toHaveLength(2);
+  });
+
+  it("lists event names with counts since a point in time", async () => {
+    const names = await store.listEventNames(PROJECT_A, new Date("2026-09-09T00:00:00Z"));
+    expect(names).toEqual([
+      { name: "signup", count: 3, lastSeenMs: Date.UTC(2026, 8, 13) },
+      { name: "purchase", count: 1, lastSeenMs: Date.UTC(2026, 8, 9, 12) },
+    ]);
+    expect(await store.listEventNames(PROJECT_A, new Date("2026-09-14T00:00:00Z"))).toEqual([]);
+  });
+
   it("applies migrations idempotently", async () => {
     expect(
       await runClickHouseMigrations(database.client, database.migrations, silentLogger),

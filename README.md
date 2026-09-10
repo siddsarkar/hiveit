@@ -6,9 +6,11 @@ Explicit events (`track("signup", {...})`) flow through a route you mount in you
 land in ClickHouse, and come back as insights. No third-party services, no data leaving
 your infrastructure.
 
-**Status:** early. The service (ingestion, storage, insights query, auth, admin API,
-operations endpoints) is in place. SDKs, identity merging, funnels/retention and the
-dashboard are next; see the roadmap in [AGENTS.md](AGENTS.md).
+**Status:** early but usable end to end. The service (ingestion, storage, trends, funnels,
+retention, identity merging, saved reports, auth, admin and operations endpoints), the
+dashboard and four SDKs (`@hiveit/core`, `@hiveit/express`, `@hiveit/next`,
+`@hiveit/browser`) are all in place. What is left is the autonomous agent loop; see the
+roadmap in [AGENTS.md](AGENTS.md).
 
 ## Quick start
 
@@ -20,7 +22,8 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-The API listens on `http://localhost:3000`. Migrations run automatically on boot.
+Open `http://localhost:3000`. The same origin serves the JSON API and the dashboard, so
+there is no second service and no CORS to configure. Migrations run automatically on boot.
 
 Create a project and get its keys (the secrets are shown once):
 
@@ -66,6 +69,103 @@ curl -s -X POST http://localhost:3000/api/v1/query/insights \
 `pnpm smoke` runs exactly this flow against the running stack and checks that re-sending a
 batch does not double count.
 
+## Dashboard
+
+The dashboard is a static Next.js export the API container serves from its own origin. It
+asks once for a project **read key** and keeps it in your browser:
+
+- **Overview** leads with the busiest events and their volume.
+- **Trends** plots counts or unique users over time, with breakdowns and property filters.
+- **Funnels** shows how many users complete steps in order inside a conversion window.
+- **Retention** draws the cohort grid.
+- **Events** is the raw stream, and resolves the person behind any distinct id.
+- **Reports** stores queries by name so a team shares the same definitions.
+
+Every chart has a table view holding the same numbers, so nothing is only reachable by
+hovering, and light and dark themes are both first-class.
+
+To host the dashboard somewhere else, build it (`pnpm --filter @hiveit/dashboard build`),
+serve `apps/dashboard/out`, and set `HIVEIT_CORS_ORIGINS` on the API to that origin.
+
+## SDKs
+
+The one line in your backend, with Express:
+
+```ts
+import { createClient, hiveit, hiveitProxy } from "@hiveit/express";
+
+const client = createClient({ endpoint: "http://hiveit:3000/e", apiKey: process.env.HIVEIT_WRITE_KEY });
+app.use("/api/hiveit", hiveitProxy({ target: "http://hiveit:3000", apiKey: process.env.HIVEIT_WRITE_KEY }));
+app.use(hiveit({ client, distinctId: (req) => req.user?.id }));
+
+app.post("/orders", (req, res) => {
+  req.hiveit.track("order_placed", { total: 4200 });
+  res.sendStatus(201);
+});
+```
+
+On Next.js the same two pieces are a route handler and a provider:
+
+```tsx
+// app/api/hiveit/e/route.ts
+export const { POST } = createHiveitRoute({ target: process.env.HIVEIT_URL, apiKey: process.env.HIVEIT_WRITE_KEY });
+
+// app/layout.tsx
+<HiveitProvider endpoint="/api/hiveit/e" autocapture>{children}</HiveitProvider>
+```
+
+And in the browser, with or without a bundler:
+
+```html
+<script src="https://unpkg.com/@hiveit/browser/dist/hiveit.iife.js"
+        data-endpoint="/api/hiveit/e" data-autocapture></script>
+```
+
+Browsers send events to `/api/hiveit/e` on your own domain (no CORS, no ad-blocked
+third-party host) and the proxy attaches the write key. `@hiveit/core` is the
+zero-dependency client underneath: batching, retries with back-off, a bounded offline queue,
+and `identify`/`alias`/`reset` semantics.
+
+| Package | For |
+| --- | --- |
+| `@hiveit/core` | The client every adapter wraps. Zero dependencies, isomorphic. |
+| `@hiveit/express` | `req.hiveit` on every request, plus the browser proxy route. |
+| `@hiveit/next` | App Router proxy route, `<HiveitProvider>`, `useAnalytics()`, a server client. |
+| `@hiveit/browser` | Anonymous ids, pageviews, optional click autocapture. Also a `<script>` build. |
+
+`@hiveit/browser` adds page context to every event (`$current_url`, `$referrer`, campaign
+parameters, viewport) with the query string and hash stripped, because those routinely carry
+tokens. Autocapture never reads what a user typed, and `data-hiveit-no-capture` excludes any
+subtree.
+
+Every SDK is held to the service by contract tests (`apps/api/test/contract`): a scripted
+scenario must produce the pinned wire payload, and the real HTTP service must store exactly
+what that payload describes. The `<script>` build gets its own check, which runs the built
+bundle in a bare global scope, because that is the one artefact no other test imports.
+
+## Identity
+
+Events carry a `distinct_id`: an anonymous id the browser generated, or your user id once
+you know it. `identify` links the two so the anonymous history belongs to the user:
+
+```ts
+user.track("page_view"); // sent under the anonymous id
+user.identify("user-42", { plan: "pro" }); // merges the anonymous history into user-42
+client.alias({ distinctId: "user-42", alias: "legacy-7" }); // another id for the same person
+```
+
+On the wire these are the reserved events `$identify` (`$anon_distinct_id`, `$set`) and
+`$create_alias` (`$alias`). The service keeps persons and their distinct ids in Postgres and
+applies one hard rule: an anonymous history can be folded into an identified person, but
+two identified persons are never merged, because that is how two real people end up as one
+and there is no undo. Such a request is accepted, applied as far as it is safe (properties
+are still set) and logged as refused.
+
+`unique_users` counts persons: every distinct id an event was sent under resolves to its
+person through a mapping the service mirrors into ClickHouse every few seconds
+(`HIVEIT_IDENTITY_MIRROR_POLL_MS`), so a merge shows up in queries within one poll.
+`GET /api/v1/persons?distinct_id=...` returns the person behind any id.
+
 ## HTTP API
 
 All bodies are JSON. Errors share one shape:
@@ -77,7 +177,14 @@ All bodies are JSON. Errors share one shape:
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
 | POST | `/e` | write key | Ingest a batch (1..500 events by default). Returns `202 { accepted }`. |
-| POST | `/api/v1/query/insights` | read key | Event counts or unique users over time, with breakdown and filters. |
+| POST | `/api/v1/query/insights` | read key | Event counts or unique users (persons) over time, with breakdown and filters. |
+| POST | `/api/v1/query/funnels` | read key | Ordered funnel: users reaching each step in sequence within a conversion window. |
+| POST | `/api/v1/query/retention` | read key | Cohort grid: users who did the start event per period and returned in later periods. |
+| GET | `/api/v1/persons?distinct_id=` | read key | The person behind a distinct id: all its ids, properties, identified flag. |
+| GET | `/api/v1/events?event=&distinct_id=&before=&limit=` | read key | Recent raw events, newest first, with a `next_before` cursor. |
+| GET | `/api/v1/events/names?days=` | read key | Event names seen recently, with counts, for building queries. |
+| GET/POST | `/api/v1/reports` | read key | Saved reports (`kind`: insights, funnel, retention; `spec` validated per kind). |
+| GET/PUT/DELETE | `/api/v1/reports/:id` | read key | One saved report. |
 | POST | `/api/v1/admin/projects` | admin token | Create a project with one write and one read key. |
 | GET | `/api/v1/admin/projects` | admin token | List projects. |
 | GET | `/api/v1/admin/projects/:project_id/keys` | admin token | List keys (no secrets). |
@@ -92,14 +199,38 @@ browser bundle); read keys and the admin token are secrets.
 
 Ingestion semantics: events are deduplicated by `event_id` (client-generated UUID), so
 retries are safe. `timestamp` defaults to server receive time; timestamps more than five
-minutes in the future are replaced by it. Requests are rate limited per key
-(600/minute by default) and answered with `503` + `Retry-After` when the write buffer is
-full. Both are meant to be retried.
+minutes in the future are replaced by it. `$identify` and `$create_alias` are applied in
+Postgres before the batch is buffered, so a failed batch can be re-sent as is. Requests are
+rate limited per key (3000/minute by default: a proxy route funnels a whole site through
+one key) and answered with `503` + `Retry-After` when the write buffer is full. Both are
+meant to be retried.
 
 Insights semantics: `date_range.to` is exclusive, buckets are UTC (weeks start on Monday),
 every bucket in the range is returned (zero-filled). Breakdowns return the most frequent
 values (default 25, max 100); property values that are not strings are rendered as their
 JSON text, missing ones as `""`.
+
+Funnels count persons: a user converts by doing the steps in order (other events in between
+are fine) with the last step inside `conversion_window` (default 7 days, max 90) of the
+first. Each step may carry its own property filters. Retention groups users into cohorts by
+the period they did `start_event` in and counts how many did `return_event` (default: the
+same event) 0, 1, ... `periods - 1` periods later; return events are scanned past
+`date_range.to` so the last cohorts are complete. All three query types resolve distinct ids
+to persons, so an anonymous visit and the later login count as one user.
+
+```sh
+curl -s -X POST http://localhost:3000/api/v1/query/funnels \
+  -H "Authorization: Bearer hvr_..." -H "Content-Type: application/json" \
+  -d '{ "steps": [{ "name": "page_view" }, { "name": "signup" }, { "name": "purchase" }],
+        "date_range": { "from": "2026-09-01T00:00:00Z", "to": "2026-10-01T00:00:00Z" },
+        "conversion_window": { "value": 3, "unit": "day" } }'
+
+curl -s -X POST http://localhost:3000/api/v1/query/retention \
+  -H "Authorization: Bearer hvr_..." -H "Content-Type: application/json" \
+  -d '{ "start_event": { "name": "signup" }, "return_event": { "name": "page_view" },
+        "date_range": { "from": "2026-09-01T00:00:00Z", "to": "2026-10-01T00:00:00Z" },
+        "interval": "week", "periods": 8 }'
+```
 
 ## Configuration
 
@@ -117,7 +248,10 @@ Everything is an environment variable; `.env.example` lists the ones you typical
 | `HIVEIT_INGEST_MAX_EVENTS_PER_REQUEST` | `500` | |
 | `HIVEIT_INGEST_FLUSH_INTERVAL_MS` / `_FLUSH_BATCH_SIZE` | `1000` / `1000` | Buffer flush cadence. |
 | `HIVEIT_INGEST_MAX_BUFFERED_EVENTS` | `100000` | Beyond this, `/e` answers 503. |
-| `HIVEIT_RATE_LIMIT_MAX` / `_WINDOW_MS` | `600` / `60000` | Per key (or IP without a key). |
+| `HIVEIT_IDENTITY_MIRROR_POLL_MS` / `_OVERLAP_MS` | `5000` / `60000` | How often the person mapping is copied to ClickHouse, and how far back each pass re-reads. |
+| `HIVEIT_RATE_LIMIT_MAX` / `_WINDOW_MS` | `3000` / `60000` | Per key (or IP without a key). |
+| `HIVEIT_DASHBOARD_DIR` | set in the image | Static export to serve. Unset it to run the API alone. |
+| `HIVEIT_CORS_ORIGINS` | none | Comma-separated browser origins allowed to call the API directly. Only needed when the dashboard is hosted elsewhere. |
 | `HIVEIT_API_KEY_CACHE_TTL_MS` | `60000` | Key lookups are cached; revocation invalidates immediately in-process. |
 
 ## Operations
@@ -131,7 +265,9 @@ Everything is an environment variable; `.env.example` lists the ones you typical
   between `202` and the ClickHouse write loses at most one flush interval of events; the
   SDKs retry on failure and the store deduplicates, so the trade is bounded loss for
   ingestion latency.
-- **Single instance**: ClickHouse migrations assume one migrating process at a time.
+- **Single instance**: ClickHouse migrations and the identity mirror assume one API process.
+  The mirror resyncs the whole mapping on boot (one row per known distinct id) and is
+  eventually consistent within one poll interval; Postgres is the source of truth.
 
 ## Development
 
@@ -140,15 +276,24 @@ Requirements: Node >= 24, pnpm 11 (`corepack enable`), Docker.
 ```sh
 pnpm install
 docker compose up -d postgres clickhouse
-cp .env.example .env            # localhost URLs are already in there
-pnpm --filter @hiveit/api dev   # http://localhost:3000, restarts on change
+cp .env.example .env                  # localhost URLs are already in there
+pnpm --filter @hiveit/api dev         # http://localhost:3000, restarts on change
+pnpm --filter @hiveit/dashboard dev   # http://localhost:3001, calls the API above
 
-pnpm check                      # lint + typecheck + unit/API tests + build
+pnpm check                            # lint + typecheck + tests + build + script bundle
 HIVEIT_TEST_POSTGRES_URL=postgres://hiveit:hiveit@localhost:5433/hiveit \
 HIVEIT_TEST_CLICKHOUSE_URL=http://hiveit:hiveit@localhost:8123 \
-pnpm test:integration           # adapters against the real databases
+pnpm test:integration                 # adapters against the real databases
+
+# End to end against a running stack (docker compose up):
+HIVEIT_URL=http://localhost:3000 pnpm --filter @hiveit/dashboard test:e2e
 ```
 
+A dashboard dev server on :3001 needs the API to allow its origin:
+set `HIVEIT_CORS_ORIGINS=http://localhost:3001` on the API and
+`NEXT_PUBLIC_HIVEIT_API_BASE=http://localhost:3000` for the dashboard.
+
 Stack: pnpm workspaces + Turborepo, TypeScript 7 (native), Fastify 5, Zod 4, Postgres 18,
-ClickHouse 26.8, Vitest 5, Biome. Conventions, layering and the roadmap are in
+ClickHouse 26.8, Next.js 16 + React 19 + Tailwind 4 for the dashboard, Vitest 5, Playwright,
+Biome, tsdown for the publishable SDK packages. Conventions, layering and the roadmap are in
 [AGENTS.md](AGENTS.md).

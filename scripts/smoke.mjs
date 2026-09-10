@@ -189,4 +189,72 @@ const forbidden = await request("/api/v1/query/insights", {
 });
 expectEqual(forbidden.status, 403, "write key must not query");
 
+// Identity: an anonymous history is merged into the user on $identify, and
+// once the mirror has copied the mapping, unique_users counts persons.
+const anonymousId = `anon-${randomUUID()}`;
+const userId = `user-${randomUUID()}`;
+const identityEvent = "smoke_identity_view";
+const identityBatch = {
+  events: [
+    {
+      event_id: randomUUID(),
+      event: identityEvent,
+      distinct_id: anonymousId,
+      timestamp: now.toISOString(),
+      properties: {},
+    },
+    {
+      event_id: randomUUID(),
+      event: identityEvent,
+      distinct_id: anonymousId,
+      timestamp: now.toISOString(),
+      properties: {},
+    },
+    {
+      event_id: randomUUID(),
+      event: "$identify",
+      distinct_id: userId,
+      timestamp: now.toISOString(),
+      properties: { $anon_distinct_id: anonymousId, $set: { plan: "pro" } },
+    },
+    {
+      event_id: randomUUID(),
+      event: identityEvent,
+      distinct_id: userId,
+      timestamp: now.toISOString(),
+      properties: {},
+    },
+  ],
+};
+expectEqual(
+  (await request("/e", { method: "POST", token: writeKey, body: identityBatch })).status,
+  202,
+  "identity ingest",
+);
+
+const person = await request(`/api/v1/persons?distinct_id=${encodeURIComponent(anonymousId)}`, {
+  token: readKey,
+});
+expectEqual(person.status, 200, "person lookup status");
+expectEqual(person.body.person.is_identified, true, "person identified");
+expectEqual(
+  [...person.body.person.distinct_ids].sort(),
+  [anonymousId, userId].sort(),
+  "person distinct ids",
+);
+expectEqual(person.body.person.properties, { plan: "pro" }, "person properties");
+
+await waitFor(
+  "unique_users to count the merged person once (mirror sync)",
+  async () => {
+    const result = await query({ events: [{ name: identityEvent }], measure: "unique_users" });
+    if (result.status !== 200) {
+      throw new Error(`insights returned ${result.status}`);
+    }
+    return result.body.series[0].total === 1 ? true : undefined;
+  },
+  QUERY_TIMEOUT_MS,
+);
+console.log("smoke: identity merge visible in unique_users");
+
 console.log("smoke: OK");

@@ -1,4 +1,4 @@
-import type { Interval } from "./spec.ts";
+import type { Interval } from "./schema.ts";
 
 const MS_PER_HOUR = 60 * 60 * 1000;
 const MS_PER_DAY = 24 * MS_PER_HOUR;
@@ -48,6 +48,15 @@ export function nextBucket(bucket: Date, interval: Interval): Date {
       return next;
     }
   }
+}
+
+/** `bucket` advanced by `count` intervals. */
+export function addIntervals(bucket: Date, interval: Interval, count: number): Date {
+  let cursor = bucket;
+  for (let step = 0; step < count; step += 1) {
+    cursor = nextBucket(cursor, interval);
+  }
+  return cursor;
 }
 
 /** Every bucket start from floor(from) up to (excluding) `to`. */

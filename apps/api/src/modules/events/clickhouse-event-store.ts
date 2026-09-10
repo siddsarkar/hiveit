@@ -1,7 +1,18 @@
 import type { ClickHouseClient } from "@clickhouse/client";
 import { z } from "zod";
+import { compileEventNamesQuery, compileListEventsQuery } from "../query/events/compile.ts";
+import type {
+  EventNameRow,
+  ResolvedListEventsQuery,
+  StoredEventRow,
+} from "../query/events/spec.ts";
+import { compileFunnelQuery } from "../query/funnels/compile.ts";
+import type { FunnelRow, ResolvedFunnelQuery } from "../query/funnels/spec.ts";
 import { compileInsightsQuery } from "../query/insights/compile.ts";
 import type { InsightsRow, ResolvedInsightsQuery } from "../query/insights/spec.ts";
+import { compileRetentionQuery } from "../query/retention/compile.ts";
+import type { ResolvedRetentionQuery, RetentionRow } from "../query/retention/spec.ts";
+import type { CompiledQuery } from "../query/shared/sql.ts";
 import type { AnalyticsEvent } from "./event.ts";
 import type { EventStore } from "./event-store.ts";
 
@@ -15,6 +26,41 @@ const insightsRowSchema = z.object({
   event_name: z.string(),
   breakdown_value: z.string().optional(),
   value: int64Schema,
+});
+
+const funnelRowSchema = z.object({
+  level: int64Schema,
+  users: int64Schema,
+});
+
+const storedEventRowSchema = z.object({
+  event_id: z.uuid(),
+  event_name: z.string(),
+  distinct_id: z.string(),
+  timestamp_ms: int64Schema,
+  // Stored as a JSON string; anything unparseable is surfaced as an empty object.
+  properties: z.string().transform((raw): Record<string, unknown> => {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
+        ? (parsed as Record<string, unknown>)
+        : {};
+    } catch {
+      return {};
+    }
+  }),
+});
+
+const eventNameRowSchema = z.object({
+  event_name: z.string(),
+  count: int64Schema,
+  last_seen_ms: int64Schema,
+});
+
+const retentionRowSchema = z.object({
+  cohort_ms: int64Schema,
+  period_index: int64Schema,
+  users: int64Schema,
 });
 
 interface EventRow {
@@ -67,13 +113,7 @@ export class ClickHouseEventStore implements EventStore {
   }
 
   async queryInsights(projectId: string, query: ResolvedInsightsQuery): Promise<InsightsRow[]> {
-    const compiled = compileInsightsQuery(projectId, query);
-    const result = await this.client.query({
-      query: compiled.sql,
-      query_params: compiled.params,
-      format: "JSONEachRow",
-    });
-    const rows = z.array(insightsRowSchema).parse(await result.json());
+    const rows = await this.run(compileInsightsQuery(projectId, query), insightsRowSchema);
     return rows.map((row) => ({
       bucketMs: row.bucket_ms,
       eventName: row.event_name,
@@ -82,10 +122,53 @@ export class ClickHouseEventStore implements EventStore {
     }));
   }
 
+  async queryFunnel(projectId: string, query: ResolvedFunnelQuery): Promise<FunnelRow[]> {
+    const rows = await this.run(compileFunnelQuery(projectId, query), funnelRowSchema);
+    return rows.map((row) => ({ level: row.level, users: row.users }));
+  }
+
+  async queryRetention(projectId: string, query: ResolvedRetentionQuery): Promise<RetentionRow[]> {
+    const rows = await this.run(compileRetentionQuery(projectId, query), retentionRowSchema);
+    return rows.map((row) => ({
+      cohortMs: row.cohort_ms,
+      periodIndex: row.period_index,
+      users: row.users,
+    }));
+  }
+
+  async listEvents(projectId: string, query: ResolvedListEventsQuery): Promise<StoredEventRow[]> {
+    const rows = await this.run(compileListEventsQuery(projectId, query), storedEventRowSchema);
+    return rows.map((row) => ({
+      eventId: row.event_id,
+      eventName: row.event_name,
+      distinctId: row.distinct_id,
+      timestampMs: row.timestamp_ms,
+      properties: row.properties,
+    }));
+  }
+
+  async listEventNames(projectId: string, since: Date): Promise<EventNameRow[]> {
+    const rows = await this.run(compileEventNamesQuery(projectId, since), eventNameRowSchema);
+    return rows.map((row) => ({
+      name: row.event_name,
+      count: row.count,
+      lastSeenMs: row.last_seen_ms,
+    }));
+  }
+
   async ping(): Promise<void> {
     const result = await this.client.ping();
     if (!result.success) {
       throw result.error;
     }
+  }
+
+  private async run<T>(compiled: CompiledQuery, rowSchema: z.ZodType<T>): Promise<T[]> {
+    const result = await this.client.query({
+      query: compiled.sql,
+      query_params: compiled.params,
+      format: "JSONEachRow",
+    });
+    return z.array(rowSchema).parse(await result.json());
   }
 }

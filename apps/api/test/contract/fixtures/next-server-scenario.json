@@ -1,0 +1,12 @@
+{
+  "events": [
+    {
+      "event_id": "00000000-0000-4000-8000-000000000001",
+      "event": "order_placed",
+      "distinct_id": "user-42",
+      "timestamp": "2026-09-10T12:00:00.000Z",
+      "properties": { "total": 4200, "currency": "EUR" }
+    }
+  ],
+  "sdk": { "name": "@hiveit/next", "version": "<version>" }
+}
