@@ -72,6 +72,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Dependency audit (production dependencies, high and above)
+        run: pnpm audit --prod --audit-level high
+
       - name: Lint
         run: pnpm lint
 
@@ -124,6 +127,22 @@ jobs:
           --branch "${{ github.head_ref }}"
           --label "${{ join(github.event.pull_request.labels.*.name, '" --label "') }}"
 
+  secrets:
+    # Every commit on the branch, not just the diff: a key that was committed
+    # and then removed is still in the history.
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Gitleaks
+        uses: gitleaks/gitleaks-action@v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   e2e:
     name: docker compose up + smoke + dashboard end to end
     runs-on: ubuntu-latest
@@ -152,6 +171,15 @@ jobs:
 
       - name: Start the stack from a clean machine
         run: docker compose up -d --build --wait --wait-timeout 300
+
+      - name: Container scan (Trivy, fixable HIGH and CRITICAL)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: hiveit/api:local
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: HIGH,CRITICAL
 
       - name: Smoke test (ingest, dedup, identity, query)
         run: |
