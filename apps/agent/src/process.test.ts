@@ -75,9 +75,11 @@ describe("quoting", () => {
     expect(quoteForSh("it's")).toBe("'it'\\''s'");
   });
 
-  it("builds a command line for the current platform", () => {
+  it("builds a command line for the current platform, and for each platform on request", () => {
     const line = shellCommandLine("claude", ["-p", "--model", "a b"]);
     expect(line.startsWith("claude -p --model ")).toBe(true);
     expect(line).toMatch(/["']a b["']$/);
+    expect(shellCommandLine("claude", ["a b"], "win32")).toBe('claude "a b"');
+    expect(shellCommandLine("claude", ["a b"], "linux")).toBe("claude 'a b'");
   });
 });

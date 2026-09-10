@@ -41,8 +41,12 @@ export function quoteForSh(arg: string): string {
   return /^[A-Za-z0-9_./:=+@%-]+$/.test(arg) ? arg : `'${arg.replace(/'/g, "'\\''")}'`;
 }
 
-export function shellCommandLine(command: string, args: readonly string[]): string {
-  const quote = process.platform === "win32" ? quoteForCmd : quoteForSh;
+export function shellCommandLine(
+  command: string,
+  args: readonly string[],
+  platform: NodeJS.Platform = process.platform,
+): string {
+  const quote = platform === "win32" ? quoteForCmd : quoteForSh;
   return [command, ...args].map(quote).join(" ");
 }
 

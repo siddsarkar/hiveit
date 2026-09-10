@@ -132,6 +132,10 @@ jobs:
     # and then removed is still in the history.
     name: Secret scan
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # The action lists the pull request's commits to scan exactly what changed.
+      pull-requests: read
     steps:
       - name: Checkout
         uses: actions/checkout@v7
