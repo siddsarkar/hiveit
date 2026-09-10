@@ -33,3 +33,6 @@ Thumbs.db
 .vscode/*
 !.vscode/settings.json
 !.vscode/extensions.json
+
+# Agent loop state (cost ledger); worktrees live under the OS temp dir
+.agent-state/

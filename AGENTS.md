@@ -11,13 +11,13 @@ Customers mount a proxy route in their own app (Express, Next.js) so browser eve
 this service without CORS or ad-blocker fights. The service ingests explicit events
 (`track("signup", {...})`), stores them in ClickHouse, and answers analytics queries.
 
-Current state: roadmap steps 1 to 6 are done: monorepo skeleton, CI gate,
+Current state: every roadmap step is done: monorepo skeleton, CI gate,
 `docker compose up`, ingestion, ClickHouse storage, the three query types (trends, funnels,
 retention), the event explorer, saved reports, API-key auth, admin API, ops endpoints, the
 `@hiveit/core` SDK, the `@hiveit/express` adapter and their contract tests, identity
 (persons, `$identify`/`$create_alias` merging, person-aware `unique_users`), the dashboard,
-and the `@hiveit/next` and `@hiveit/browser` SDKs. Only the autonomous agent loop is left.
-See "Roadmap" at the bottom.
+the `@hiveit/next` and `@hiveit/browser` SDKs, the CI gate (`tooling/gate`) and the
+autonomous loop (`apps/agent`) in dry-run mode. See "Roadmap" at the bottom.
 
 ## Commands
 
@@ -31,8 +31,11 @@ docker compose up -d postgres clickhouse # databases only, then:
 pnpm --filter @hiveit/api dev            # API on the host with live reload (Node type stripping)
 pnpm --filter @hiveit/dashboard dev      # dashboard on :3001 (needs HIVEIT_CORS_ORIGINS on the API)
 
-pnpm lint | pnpm typecheck | pnpm test | pnpm build | pnpm test:bundle   # what CI runs
-pnpm check                                               # all five, in order
+pnpm lint | pnpm typecheck | pnpm gate:migrations | pnpm test | pnpm build | pnpm test:bundle
+pnpm check                                               # all of the above, in order
+pnpm gate:blast-radius --base origin/main --branch $(git branch --show-current)  # size a PR
+HIVEIT_AGENT_MODE=local HIVEIT_AGENT_REPO_DIR=$(pwd) \
+  node apps/agent/src/cli.ts tick                        # the loop, nothing leaves the machine
 HIVEIT_URL=http://localhost:3000 pnpm --filter @hiveit/dashboard test:e2e  # Playwright, real stack
 HIVEIT_TEST_POSTGRES_URL=postgres://hiveit:hiveit@localhost:5433/hiveit \
 HIVEIT_TEST_CLICKHOUSE_URL=http://hiveit:hiveit@localhost:8123 \
@@ -88,6 +91,14 @@ apps/dashboard/           Next.js static export the API container serves from it
   src/components/query/   the query builder pieces shared by all three builders
   src/lib/                dates, formatting and the wire spec shapes
   e2e/                    Playwright, against a real `docker compose up` stack
+apps/agent/               the autonomous loop; a protected path the agent cannot edit
+  prompts/                the author and reviewer prompts (protected)
+  src/loop.ts             tick(): validate -> worktree -> author+gate -> PR -> review -> outcome
+  src/{runner,workspace,gate,pull-requests}.ts   Claude Code, git worktrees, the gate, GitHub
+  src/tickets/            Notion and Markdown-file ticket sources
+  examples/tickets/       a ticket the local run can pick up; docs/ticket-template.md says why
+tooling/gate/             the deterministic CI gate (protected): migration linter, blast radius
+  src/migrations/rules.ts what a migration may do; src/blast-radius/policy.ts what a PR may touch
 packages/core/            @hiveit/core: zero-dependency client (batcher, transport, identity)
 packages/express/         @hiveit/express: req.hiveit middleware + browser proxy route
 packages/browser/         @hiveit/browser: page context, pageviews, autocapture, storage
@@ -163,6 +174,17 @@ cursor and copies the mapping into ClickHouse (`ReplacingMergeTree(version)`).
   attributes only, skips sensitive input types outright, and honours
   `data-hiveit-no-capture`. URLs lose their query and hash before becoming a property;
   campaign parameters are added back by name.
+- **Migrations are expand-only.** A deploy overlaps the old and new version and a rollback
+  runs old code against the new schema, so a migration may only add. Drops, renames, type
+  changes, `NOT NULL` without a default, immediately validated constraints, `TRUNCATE`,
+  `DELETE`, `UPDATE` are contract steps: `pnpm gate:migrations` refuses them unless the
+  file carries `-- hiveit-migration: allow <rule> because <reason>`, and the agent cannot
+  ship them at all. A migration already on `main` is never edited or deleted; write the
+  next one. ClickHouse files hold exactly one statement in a form safe to run twice.
+- **Protected paths.** `tooling/gate/src/blast-radius/policy.ts` lists what a PR from the
+  agent may not touch and how big it may be. Changing the list is itself a protected
+  change. When you add something the agent must not be able to alter (a secret-handling
+  module, a new ratchet), add it there.
 - **Wire fixtures** in `apps/api/test/contract/fixtures` are the SDK contract. A change
   there is a contract change and needs its own ticket; never "fix" a fixture to make a
   test pass.
@@ -234,3 +256,7 @@ multi-node ClickHouse topology.
    container), one chart type at a time. **Done.**
 6. `@hiveit/next` and `@hiveit/browser`. **Done.**
 7. Autonomous agent loop in dry-run mode; migration linter; blast-radius limits in CI.
+   **Done.** The loop opens PRs and never merges. The staged rollout from here is a
+   decision a person makes after reading its PRs for a while: auto-merge for low-priority
+   tickets first, then everything, with staging deploys, smoke tests and automatic rollback
+   built before the second step.

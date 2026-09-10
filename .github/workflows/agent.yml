@@ -1,0 +1,115 @@
+name: Agent
+
+# The autonomous loop, one tick per run, in dry-run mode: it moves tickets,
+# opens pull requests and never merges. Off until the repository variable
+# HIVEIT_AGENT_ENABLED is "true"; HIVEIT_AGENT_PAUSED is the kill switch.
+#
+# Secrets: ANTHROPIC_API_KEY, NOTION_TOKEN, NOTION_DATA_SOURCE_ID, and a
+# HIVEIT_AGENT_GITHUB_TOKEN with contents:write and pull-requests:write. A
+# PR opened with the default GITHUB_TOKEN would not trigger CI, so the loop
+# uses its own token.
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+    inputs:
+      tickets:
+        description: "How many Ready tickets to take this run"
+        default: "1"
+
+concurrency:
+  group: hiveit-agent
+  cancel-in-progress: false
+
+env:
+  TURBO_TELEMETRY_DISABLED: 1
+  NEXT_TELEMETRY_DISABLED: 1
+
+jobs:
+  tick:
+    name: One tick, dry-run
+    if: vars.HIVEIT_AGENT_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.HIVEIT_AGENT_GITHUB_TOKEN }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code
+
+      - name: Restore the cost ledger
+        uses: actions/cache/restore@v6
+        with:
+          path: .agent-state
+          key: agent-ledger-${{ github.run_id }}
+          restore-keys: agent-ledger-
+
+      - name: Tick
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_DATA_SOURCE_ID: ${{ secrets.NOTION_DATA_SOURCE_ID }}
+          GITHUB_TOKEN: ${{ secrets.HIVEIT_AGENT_GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          HIVEIT_AGENT_MODE: dry-run
+          HIVEIT_AGENT_PAUSED: ${{ vars.HIVEIT_AGENT_PAUSED || 'false' }}
+          HIVEIT_AGENT_TICKETS: notion
+          HIVEIT_AGENT_MAX_TICKETS_PER_TICK: ${{ inputs.tickets || '1' }}
+          HIVEIT_AGENT_COST_CAP_TICKET_USD: ${{ vars.HIVEIT_AGENT_COST_CAP_TICKET_USD || '10' }}
+          HIVEIT_AGENT_COST_CAP_DAY_USD: ${{ vars.HIVEIT_AGENT_COST_CAP_DAY_USD || '50' }}
+        run: node apps/agent/src/cli.ts tick
+
+      - name: Save the cost ledger
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: .agent-state
+          key: agent-ledger-${{ github.run_id }}
+
+  digest:
+    name: Daily digest
+    if: vars.HIVEIT_AGENT_ENABLED == 'true' && github.event.schedule == '17 6 * * *'
+    needs: tick
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - name: Restore the cost ledger
+        uses: actions/cache/restore@v6
+        with:
+          path: .agent-state
+          key: agent-ledger-
+          restore-keys: agent-ledger-
+
+      - name: Render and post
+        env:
+          HIVEIT_AGENT_MODE: local
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: node apps/agent/src/cli.ts digest --hours 24

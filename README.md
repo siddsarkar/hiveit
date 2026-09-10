@@ -6,11 +6,12 @@ Explicit events (`track("signup", {...})`) flow through a route you mount in you
 land in ClickHouse, and come back as insights. No third-party services, no data leaving
 your infrastructure.
 
-**Status:** early but usable end to end. The service (ingestion, storage, trends, funnels,
+**Status:** usable end to end. The service (ingestion, storage, trends, funnels,
 retention, identity merging, saved reports, auth, admin and operations endpoints), the
-dashboard and four SDKs (`@hiveit/core`, `@hiveit/express`, `@hiveit/next`,
-`@hiveit/browser`) are all in place. What is left is the autonomous agent loop; see the
-roadmap in [AGENTS.md](AGENTS.md).
+dashboard, four SDKs (`@hiveit/core`, `@hiveit/express`, `@hiveit/next`, `@hiveit/browser`)
+and the autonomous agent loop that maintains the repository are all in place. The loop
+runs in dry-run mode: it opens pull requests and never merges. See the roadmap in
+[AGENTS.md](AGENTS.md).
 
 ## Quick start
 
@@ -166,6 +167,48 @@ person through a mapping the service mirrors into ClickHouse every few seconds
 (`HIVEIT_IDENTITY_MIRROR_POLL_MS`), so a merge shows up in queries within one poll.
 `GET /api/v1/persons?distinct_id=...` returns the person behind any id.
 
+## The autonomous loop
+
+The repository is meant to be maintained by an agent, and the safety comes from the
+pipeline being strict rather than the agent being clever. `apps/agent` is that pipeline.
+One tick takes the Ready tickets in priority order and, for each: refuses it unless it has
+acceptance criteria written as testable statements; cuts a fresh git worktree; runs Claude
+Code non-interactively as the author (tests first, then implementation, a hard dollar
+budget, no push, no `gh`, no network); runs the gate itself rather than believing the model
+(`pnpm check`, the migration linter, the blast-radius policy); commits, pushes and opens a
+pull request; then runs a second, independent model with a review rubric and read-only
+tools, whose structured verdict decides whether the author gets a rework round. Two rounds,
+then the ticket is Blocked with the PR left open for a person. Anything red at any step
+blocks the ticket with what was tried.
+
+It never merges. `HIVEIT_AGENT_PAUSED=true` stops the next tick. A per-ticket and a
+per-day cost cap stop runaway spend, and `pnpm --filter @hiveit/agent digest` renders the
+day's outcomes for Slack.
+
+The gate the agent cannot argue with lives in `tooling/gate`, a protected path:
+
+- **Migration linter.** Every migration must be expand-only: dropping, renaming, retyping,
+  adding `NOT NULL` without a default, validating a constraint immediately, truncating or
+  mutating rows needs an explicit `-- hiveit-migration: allow <rule> because <reason>`
+  marker, and a person. ClickHouse files hold one statement that is safe to run twice.
+  A migration already on `main` can never be edited or deleted.
+- **Blast radius.** A PR from the agent may change at most 30 files and 2000 lines, and may
+  not touch migrations, SDK public APIs, CI, the agent's own code and prompts, `AGENTS.md`,
+  coverage ratchets, dependencies, the container files, auth or API keys. Those need a
+  ticket tagged `pipeline:restricted`, which the loop skips and a person handles.
+
+Try it on your own machine without anything leaving it:
+
+```sh
+HIVEIT_AGENT_MODE=local HIVEIT_AGENT_TICKETS_DIR=apps/agent/examples/tickets \
+HIVEIT_AGENT_REPO_DIR=$(pwd) node apps/agent/src/cli.ts tick
+```
+
+Turn it on for real by setting the repository variable `HIVEIT_AGENT_ENABLED=true` and the
+secrets named in `.github/workflows/agent.yml`; it then runs one dry-run tick an hour
+against a Notion board. `apps/agent/docs/ticket-template.md` says what a ticket must look
+like.
+
 ## HTTP API
 
 All bodies are JSON. Errors share one shape:
@@ -280,7 +323,7 @@ cp .env.example .env                  # localhost URLs are already in there
 pnpm --filter @hiveit/api dev         # http://localhost:3000, restarts on change
 pnpm --filter @hiveit/dashboard dev   # http://localhost:3001, calls the API above
 
-pnpm check                            # lint + typecheck + tests + build + script bundle
+pnpm check                            # lint + typecheck + migration lint + tests + build + bundle
 HIVEIT_TEST_POSTGRES_URL=postgres://hiveit:hiveit@localhost:5433/hiveit \
 HIVEIT_TEST_CLICKHOUSE_URL=http://hiveit:hiveit@localhost:8123 \
 pnpm test:integration                 # adapters against the real databases

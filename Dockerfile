@@ -42,6 +42,10 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --store-dir /pnpm/store --frozen-lockfile --ignore-scripts --prod --filter @hiveit/api...
 
 FROM node:${NODE_VERSION}-alpine AS runtime
+# The service runs `node dist/index.js` and nothing else: patch the OS, then
+# drop npm and its bundled dependencies, which are only attack surface here.
+RUN apk upgrade --no-cache \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 ENV NODE_ENV=production \
     HIVEIT_DASHBOARD_DIR=/app/dashboard
 WORKDIR /app

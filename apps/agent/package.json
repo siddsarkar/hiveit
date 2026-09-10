@@ -1,0 +1,27 @@
+{
+  "name": "@hiveit/agent",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The autonomous loop: takes Ready tickets, writes tests and code in a fresh worktree, runs the gate, opens pull requests. Dry-run only: it never merges.",
+  "type": "module",
+  "bin": {
+    "hiveit-agent": "./src/cli.ts"
+  },
+  "scripts": {
+    "tick": "node --env-file-if-exists=../../.env src/cli.ts tick",
+    "digest": "node --env-file-if-exists=../../.env src/cli.ts digest",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --coverage",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "zod": "^4.5.4"
+  },
+  "devDependencies": {
+    "@hiveit/tsconfig": "workspace:*",
+    "@types/node": "^24.13.0",
+    "@vitest/coverage-v8": "^5.0.0",
+    "typescript": "~7.0.2",
+    "vitest": "^5.0.0"
+  }
+}
