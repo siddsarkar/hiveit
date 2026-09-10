@@ -8,7 +8,7 @@ import type { Logger } from "./log.ts";
 import type { LoopDeps } from "./loop.ts";
 import { loadPromptTemplates } from "./prompts.ts";
 import { GitHubPullRequests, PrintingPullRequests, type PullRequests } from "./pull-requests.ts";
-import { ClaudeCodeRunner } from "./runner.ts";
+import { agentGitIdentity, ClaudeCodeRunner } from "./runner.ts";
 import { FileTicketSource } from "./tickets/file-source.ts";
 import { NotionTicketSource } from "./tickets/notion-source.ts";
 import { ReadOnlyTicketSource, type TicketSource } from "./tickets/source.ts";
@@ -35,6 +35,8 @@ export async function createLoopDeps(config: AgentConfig, log: Logger): Promise<
           repository: config.github.repository,
         });
 
+  const author = { name: "hiveit agent", email: "agent@hiveit.local" };
+
   const gateCommands = (workspace: Workspace): string[] => [
     config.gate.installCommand,
     config.gate.checkCommand,
@@ -50,11 +52,13 @@ export async function createLoopDeps(config: AgentConfig, log: Logger): Promise<
       remote: config.repo.remote,
       baseBranch: config.repo.baseBranch,
       worktreesDir: config.repo.worktreesDir ?? join(tmpdir(), "hiveit-agent", "worktrees"),
+      author,
     }),
     runner: new ClaudeCodeRunner({
       bin: config.runner.bin,
       model: config.runner.model,
       timeoutMs: config.runner.timeoutMs,
+      env: agentGitIdentity(author.name, author.email),
     }),
     gate: new CommandGate({ commands: gateCommands, timeoutMs: config.runner.timeoutMs }),
     pullRequests,

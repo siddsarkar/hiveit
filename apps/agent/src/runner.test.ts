@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   AUTHOR_DISALLOWED_TOOLS,
+  agentGitIdentity,
   buildClaudeArgs,
   ClaudeCodeRunner,
   parseClaudeResult,
@@ -117,6 +118,24 @@ describe("ClaudeCodeRunner", () => {
     expect(result.ok).toBe(true);
     expect(calls[0]?.[0]).toBe("claude");
     expect(calls[0]?.[2]).toEqual({ cwd: "/work", input: "do the thing", timeoutMs: 1000 });
+  });
+
+  it("hands the runs their own git identity", async () => {
+    const calls: Parameters<SpawnFn>[] = [];
+    const spawn: SpawnFn = async (...args) => {
+      calls.push(args);
+      return { stdout: resultJson(), stderr: "", exitCode: 0, timedOut: false };
+    };
+    const env = agentGitIdentity("hiveit agent", "agent@hiveit.local");
+    await new ClaudeCodeRunner({ bin: "claude", model: null, timeoutMs: 1000, env, spawn }).run(
+      request,
+    );
+    expect(calls[0]?.[2].env).toEqual({
+      GIT_AUTHOR_NAME: "hiveit agent",
+      GIT_AUTHOR_EMAIL: "agent@hiveit.local",
+      GIT_COMMITTER_NAME: "hiveit agent",
+      GIT_COMMITTER_EMAIL: "agent@hiveit.local",
+    });
   });
 
   it("reports a timeout and a crash with stderr", async () => {

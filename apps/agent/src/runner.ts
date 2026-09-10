@@ -46,8 +46,26 @@ export interface SpawnOutcome {
 export type SpawnFn = (
   bin: string,
   args: readonly string[],
-  options: { readonly cwd: string; readonly input: string; readonly timeoutMs: number },
+  options: {
+    readonly cwd: string;
+    readonly input: string;
+    readonly timeoutMs: number;
+    readonly env?: NodeJS.ProcessEnv;
+  },
 ) => Promise<SpawnOutcome>;
+
+/**
+ * Commits the model makes inside its worktree are the agent's, not the
+ * operator's: git reads its identity from these before any config file.
+ */
+export function agentGitIdentity(name: string, email: string): NodeJS.ProcessEnv {
+  return {
+    GIT_AUTHOR_NAME: name,
+    GIT_AUTHOR_EMAIL: email,
+    GIT_COMMITTER_NAME: name,
+    GIT_COMMITTER_EMAIL: email,
+  };
+}
 
 /** The reviewer's world: read, search, and a few git commands. Nothing that writes. */
 export const READ_ONLY_TOOLS = ["Read", "Grep", "Glob", "Bash"] as const;
@@ -142,6 +160,8 @@ export interface ClaudeCodeRunnerOptions {
   readonly bin: string;
   readonly model: string | null;
   readonly timeoutMs: number;
+  /** Added to the process environment of every run, e.g. the git identity. */
+  readonly env?: NodeJS.ProcessEnv;
   readonly spawn?: SpawnFn;
 }
 
@@ -153,6 +173,7 @@ const spawnClaude: SpawnFn = (bin, args, options) =>
     shell: process.platform === "win32",
     cwd: options.cwd,
     input: options.input,
+    env: options.env === undefined ? process.env : { ...process.env, ...options.env },
     timeoutMs: options.timeoutMs,
   });
 
@@ -169,7 +190,12 @@ export class ClaudeCodeRunner implements AgentRunner {
     const outcome = await this.spawnFn(
       this.options.bin,
       buildClaudeArgs(request, this.options.model),
-      { cwd: request.cwd, input: request.prompt, timeoutMs: this.options.timeoutMs },
+      {
+        cwd: request.cwd,
+        input: request.prompt,
+        timeoutMs: this.options.timeoutMs,
+        env: this.options.env,
+      },
     );
     if (outcome.timedOut) {
       return failure(
