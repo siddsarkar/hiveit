@@ -14,10 +14,12 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "test:integration": "turbo run test:integration",
-    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm test:bundle",
+    "check": "pnpm lint && pnpm typecheck && pnpm gate:migrations && pnpm test && pnpm build && pnpm test:bundle",
     "smoke": "node scripts/smoke.mjs",
     "prepare": "husky",
-    "test:bundle": "turbo run test:bundle"
+    "test:bundle": "turbo run test:bundle",
+    "gate:migrations": "node tooling/gate/src/cli.ts migrations",
+    "gate:blast-radius": "node tooling/gate/src/cli.ts blast-radius"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.12",

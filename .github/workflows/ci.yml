@@ -78,6 +78,15 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      - name: Migration linter (expand/contract, idempotency, immutability against the base)
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
+            pnpm gate:migrations --base "origin/${{ github.base_ref }}"
+          else
+            pnpm gate:migrations
+          fi
+
       - name: Unit, API and contract tests (coverage ratchet)
         run: pnpm test
 
@@ -89,6 +98,31 @@ jobs:
 
       - name: Integration tests (real Postgres and ClickHouse)
         run: pnpm test:integration
+
+  blast-radius:
+    # How much one PR may change. Binding for the agent's PRs (branch agent/*
+    # or label "agent"); a report for everyone else. The check has no
+    # dependencies, so it runs on plain Node without an install.
+    name: Blast radius
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - name: Check the diff against the policy
+        run: >-
+          node tooling/gate/src/cli.ts blast-radius
+          --base "origin/${{ github.base_ref }}"
+          --branch "${{ github.head_ref }}"
+          --label "${{ join(github.event.pull_request.labels.*.name, '" --label "') }}"
 
   e2e:
     name: docker compose up + smoke + dashboard end to end
