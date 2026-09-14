@@ -53,8 +53,11 @@ They are a fixed group: one version number for all four, bumped together.
    writes the changelogs and refreshes the lockfile.
 
 3. **Merging that pull request publishes.** The workflow builds the packages with tsdown,
-   publishes with `pnpm publish -r` (already-published versions are skipped), attaches npm
-   provenance, tags `@hiveit/core@X.Y.Z` and friends, and creates GitHub releases.
+   publishes with `pnpm publish -r` (already-published versions are skipped), tags
+   `@hiveit/core@X.Y.Z` and friends, and creates GitHub releases. npm provenance is attached
+   only while the repository is public: npm rejects an attestation from a private source
+   repository, so the workflow picks `pnpm release:provenance` or plain `pnpm release` from
+   the repository's visibility.
 
 The `<script>` build of `@hiveit/browser` needs nothing extra: once a version is on npm it is
 served from jsDelivr at `https://cdn.jsdelivr.net/npm/@hiveit/browser@1/dist/hiveit.iife.js`.

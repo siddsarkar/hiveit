@@ -12,6 +12,12 @@ name: Release npm packages
 # publishing (npmjs.com -> package -> Settings -> Trusted publisher, pointing
 # at this workflow file) and delete the token: provenance then comes from the
 # OIDC identity alone.
+#
+# Provenance: npm only accepts a provenance attestation from a public source
+# repository (it rejects the publish with 422 otherwise), so `pnpm
+# release:provenance` is used while the repository is public and plain `pnpm
+# release` while it is private. Making the repository public turns
+# attestations on for the next release with no other change.
 
 on:
   push:
@@ -61,7 +67,7 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           version-script: pnpm version-packages
-          publish-script: pnpm release
+          publish-script: ${{ github.event.repository.private && 'pnpm release' || 'pnpm release:provenance' }}
           commit-message: "chore(release): version packages"
           pr-title: "chore(release): version packages"
           create-github-releases: true

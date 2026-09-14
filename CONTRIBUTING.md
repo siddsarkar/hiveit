@@ -102,7 +102,7 @@ are.
 | --- | --- | --- |
 | CI | The same verification as the pull request, on the merge commit. | Fix forward with a new pull request the same day; if that is not possible, revert (`git revert -m 1 <merge>` on a branch, then a pull request). An applied migration cannot be reverted, only followed by another. |
 | Release image | Builds, scans and pushes `edge` and `sha-<commit>`. | Nothing reached the registry; fix forward. `latest` and version tags come only from `vX.Y.Z` tags, so users are unaffected. |
-| Release npm packages | With pending changesets: opens or updates the pull request `chore(release): version packages`. With none pending after that pull request merged: builds, publishes to npm with provenance, tags. | Read the log. A failed version pull request means nothing was published. A failed publish may have published some packages of the fixed group: check npm before re-running. |
+| Release npm packages | With pending changesets: opens or updates the pull request `chore(release): version packages`. With none pending after that pull request merged: builds, publishes to npm, tags. Provenance attestations are attached only while the repository is public; npm rejects them from a private one. | Read the log. A failed version pull request means nothing was published. A failed publish may have published some packages of the fixed group: check npm before re-running. |
 
 The version pull request is the SDK release. Merge it, through the same rules as any other
 pull request, when the release should go out; leave it open to batch more changesets. To
