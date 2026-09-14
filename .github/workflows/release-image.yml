@@ -1,6 +1,7 @@
 name: Release image
 
-# Publishes the service image to GHCR. Every push to main becomes `edge` and
+# Publishes the service image to GHCR and, when the DOCKERHUB_TOKEN secret is
+# set, to Docker Hub as well. Every push to main becomes `edge` and
 # `sha-<commit>`; a tag `vX.Y.Z` becomes `X.Y.Z`, `X.Y`, `X` and `latest`.
 # The image is built once for the runner's platform and scanned with Trivy
 # before the multi-platform build is pushed, so a known vulnerability never
@@ -17,6 +18,12 @@ on:
 
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/hiveit
+  # Docker Hub mirror: a free account pushes only to its own username namespace.
+  # Needs a DOCKERHUB_TOKEN secret (hub.docker.com -> Account settings ->
+  # Personal access tokens, Read & Write). Without it, only GHCR is published.
+  DOCKERHUB_IMAGE: docker.io/siddsarkar/hiveit
+  DOCKERHUB_USERNAME: siddsarkar
+  DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
 
 concurrency:
   group: release-image-${{ github.ref }}
@@ -49,11 +56,21 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Log in to Docker Hub
+        if: env.DOCKERHUB_TOKEN != ''
+        uses: docker/login-action@v4
+        with:
+          registry: docker.io
+          username: ${{ env.DOCKERHUB_USERNAME }}
+          password: ${{ env.DOCKERHUB_TOKEN }}
+
       - name: Image tags and labels
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ${{ env.IMAGE }}
+          images: |
+            ${{ env.IMAGE }}
+            name=${{ env.DOCKERHUB_IMAGE }},enable=${{ env.DOCKERHUB_TOKEN != '' }}
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
