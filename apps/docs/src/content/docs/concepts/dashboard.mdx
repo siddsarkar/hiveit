@@ -6,8 +6,21 @@ sidebar:
 ---
 
 The dashboard is a static Next.js export the API container serves from its own origin. It
-asks once for a project **read key** and keeps it in your browser. It has no secrets of its
-own and no server-side data access.
+has no secrets of its own and no server-side data access: you sign in with the instance's
+**admin token** (`HIVEIT_ADMIN_TOKEN`), which stays in your browser and is sent with every
+request.
+
+## Sign in, first project, switching
+
+1. **Sign in** with the admin token. It is checked against the API before it is kept.
+2. **Create your first project** if the instance has none. A project is one app or site with
+   its own keys, events, persons and reports. The write key and read key are shown once on
+   that screen; copy the write key into your SDK.
+3. **Pick a project** from the top of the sidebar. The dashboard remembers the last one you
+   opened. **New project** is in the same menu and shows the new project's keys the same way.
+
+Behind the scenes every query carries the admin token plus an `X-Hiveit-Project` header
+naming the open project; see the [HTTP API](/reference/http-api).
 
 ## Pages
 

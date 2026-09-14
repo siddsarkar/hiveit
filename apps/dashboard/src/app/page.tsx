@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useEventNames, useInsights } from "../api/queries.ts";
-import { useReadKey } from "../auth/SessionProvider.tsx";
 import { ChartFrame, DataTable } from "../components/charts/ChartFrame.tsx";
 import { StatTile } from "../components/charts/StatTile.tsx";
 import { TimeSeriesChart } from "../components/charts/TimeSeriesChart.tsx";
@@ -13,14 +12,15 @@ import { Card, EmptyState } from "../components/ui/primitives.tsx";
 import { defaultInterval, formatBucket, INTERVAL_LABELS, presetRange } from "../lib/dates.ts";
 import { formatNumber } from "../lib/format.ts";
 import type { InsightsSpec } from "../lib/specs.ts";
+import { useScope } from "../projects/ProjectProvider.tsx";
 
 /** The overview leads with the busiest events, so a fresh install shows something real. */
 const TOP_EVENTS = 3;
 
 export default function OverviewPage() {
-  const readKey = useReadKey();
+  const scope = useScope();
   const [range, setRange] = useState(() => presetRange("30d"));
-  const names = useEventNames(readKey);
+  const names = useEventNames(scope);
   const interval = defaultInterval(range);
 
   const topEvents = useMemo(
@@ -42,12 +42,12 @@ export default function OverviewPage() {
     [topEvents, range, interval],
   );
 
-  const insights = useInsights(readKey, spec);
+  const insights = useInsights(scope, spec);
   const uniqueSpec = useMemo<InsightsSpec | null>(
     () => (spec === null ? null : { ...spec, measure: "unique_users" }),
     [spec],
   );
-  const unique = useInsights(readKey, uniqueSpec);
+  const unique = useInsights(scope, uniqueSpec);
 
   const totalEvents = (insights.data?.series ?? []).reduce((sum, series) => sum + series.total, 0);
   const uniqueUsers = Math.max(0, ...(unique.data?.series ?? []).map((series) => series.total));

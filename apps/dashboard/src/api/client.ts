@@ -3,6 +3,21 @@ import type { ApiErrorBody } from "./types.ts";
 /** Same origin by default: the API container serves this app. Override for a dev server. */
 export const API_BASE = process.env.NEXT_PUBLIC_HIVEIT_API_BASE ?? "";
 
+/** The admin token names the project it reads through this header (see the API's auth plugin). */
+export const PROJECT_HEADER = "x-hiveit-project";
+
+/** What a request is sent as: the admin token, plus the project for query routes. */
+export interface Credentials {
+  readonly token: string;
+  readonly projectId?: string;
+}
+
+/** Credentials with a project chosen: what every data hook takes. */
+export interface Scope {
+  readonly token: string;
+  readonly projectId: string;
+}
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
@@ -18,7 +33,7 @@ export class ApiError extends Error {
     this.requestId = body?.request_id ?? null;
   }
 
-  /** The API refused the key: the user has to reconnect. */
+  /** The API refused the token: the user has to sign in again. */
   get isUnauthorized(): boolean {
     return this.status === 401;
   }
@@ -41,18 +56,22 @@ export interface RequestOptions {
 }
 
 /**
- * One fetch wrapper for the whole dashboard: bearer key, JSON in and out,
- * and every non-2xx turned into an ApiError carrying the API's error code.
+ * One fetch wrapper for the whole dashboard: bearer token, project header,
+ * JSON in and out, and every non-2xx turned into an ApiError carrying the
+ * API's error code.
  */
 export async function apiRequest<T>(
-  readKey: string,
+  credentials: Credentials,
   path: string,
   options: RequestOptions = {},
 ): Promise<T> {
   const headers: Record<string, string> = {
     accept: "application/json",
-    authorization: `Bearer ${readKey}`,
+    authorization: `Bearer ${credentials.token}`,
   };
+  if (credentials.projectId !== undefined) {
+    headers[PROJECT_HEADER] = credentials.projectId;
+  }
   if (options.body !== undefined) {
     headers["content-type"] = "application/json";
   }

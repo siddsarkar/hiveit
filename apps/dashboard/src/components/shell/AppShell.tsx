@@ -3,10 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { ApiError } from "../../api/client.ts";
 import { useSession } from "../../auth/SessionProvider.tsx";
-import { maskKey } from "../../auth/session.ts";
-import { cx } from "../ui/primitives.tsx";
-import { ConnectGate } from "./ConnectGate.tsx";
+import { maskToken } from "../../auth/session.ts";
+import { ProjectProvider, useProject } from "../../projects/ProjectProvider.tsx";
+import { Button, cx } from "../ui/primitives.tsx";
+import { ProjectSwitcher } from "./ProjectSwitcher.tsx";
+import { SetupGate } from "./SetupGate.tsx";
+import { SignInGate } from "./SignInGate.tsx";
 import { ThemeToggle } from "./ThemeToggle.tsx";
 
 const NAV = [
@@ -22,28 +26,53 @@ function isActive(pathname: string, href: string): boolean {
   return href === "/" ? pathname === "/" : pathname.startsWith(href);
 }
 
+/**
+ * Three gates in order: sign in with the admin token, create the first
+ * project if there is none, then the sidebar shell with the project picker.
+ */
 export function AppShell({ children }: { readonly children: ReactNode }) {
-  const { readKey, disconnect } = useSession();
-  const pathname = usePathname();
+  const { token } = useSession();
 
   // null means storage has not been read yet: render the frame, not a flash of the gate.
-  if (readKey === null) {
+  if (token === null) {
     return <div className="min-h-screen bg-page" />;
   }
-  if (readKey === "") {
-    return <ConnectGate />;
+  if (token === "") {
+    return <SignInGate />;
+  }
+  return (
+    <ProjectProvider>
+      <Shell>{children}</Shell>
+    </ProjectProvider>
+  );
+}
+
+function Shell({ children }: { readonly children: ReactNode }) {
+  const { token, signOut } = useSession();
+  const { status, error, refetch, projects } = useProject();
+  const pathname = usePathname();
+
+  if (status === "loading") {
+    return <div className="min-h-screen bg-page" />;
+  }
+  if (status === "error" && error !== null) {
+    return <ProjectsError error={error} onRetry={refetch} onSignOut={signOut} />;
+  }
+  if (projects.length === 0) {
+    return <SetupGate />;
   }
 
   return (
     <div className="flex min-h-screen">
       <nav
         aria-label="Sections"
-        className="flex w-48 shrink-0 flex-col border-r border-hairline bg-surface"
+        className="flex w-52 shrink-0 flex-col border-r border-hairline bg-surface"
       >
         <div className="flex h-12 items-center gap-2 border-b border-hairline px-4">
           <span aria-hidden className="size-2 rounded-full bg-accent" />
           <span className="text-[13px] font-semibold tracking-tight">hiveit</span>
         </div>
+        <ProjectSwitcher />
         <ul className="flex flex-1 flex-col gap-0.5 p-2">
           {NAV.map((item) => (
             <li key={item.href}>
@@ -67,13 +96,13 @@ export function AppShell({ children }: { readonly children: ReactNode }) {
           <div className="flex items-center justify-between gap-2">
             <span
               className="truncate font-mono text-[11px] text-ink-muted"
-              title="Connected read key"
+              title="Signed in with the admin token"
             >
-              {maskKey(readKey)}
+              {token === null ? "" : maskToken(token)}
             </span>
             <button
               type="button"
-              onClick={disconnect}
+              onClick={signOut}
               className="shrink-0 text-[11px] text-ink-secondary underline-offset-2 hover:text-ink hover:underline"
             >
               Sign out
@@ -82,6 +111,50 @@ export function AppShell({ children }: { readonly children: ReactNode }) {
         </div>
       </nav>
       <main className="min-w-0 flex-1">{children}</main>
+    </div>
+  );
+}
+
+/** The project list is the first request after sign-in; if it fails there is nothing to show. */
+function ProjectsError({
+  error,
+  onRetry,
+  onSignOut,
+}: {
+  readonly error: Error;
+  readonly onRetry: () => void;
+  readonly onSignOut: () => void;
+}) {
+  const rejected = error instanceof ApiError && error.isUnauthorized;
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-page px-6">
+      <div
+        role="alert"
+        className="w-full max-w-md rounded-md border border-hairline bg-surface p-6"
+      >
+        <p className="text-[13px] font-medium text-danger">
+          {rejected ? "The API no longer accepts this token" : "Could not load your projects"}
+        </p>
+        <p className="mt-1 text-[12px] text-ink-secondary">
+          {rejected
+            ? "HIVEIT_ADMIN_TOKEN has changed. Sign in again with the new one."
+            : error.message}
+        </p>
+        <div className="mt-4 flex gap-2">
+          {rejected ? (
+            <Button variant="primary" onClick={onSignOut}>
+              Sign in again
+            </Button>
+          ) : (
+            <>
+              <Button variant="primary" onClick={onRetry}>
+                Try again
+              </Button>
+              <Button onClick={onSignOut}>Sign out</Button>
+            </>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

@@ -104,3 +104,30 @@ export interface Report {
 export interface ReportListResponse {
   readonly reports: readonly Report[];
 }
+
+export interface Project {
+  readonly id: string;
+  readonly name: string;
+  readonly created_at: string;
+}
+
+export interface ProjectListResponse {
+  readonly projects: readonly Project[];
+}
+
+export interface IssuedApiKey {
+  readonly id: string;
+  readonly project_id: string;
+  readonly kind: "write" | "read";
+  readonly name: string;
+  readonly key_prefix: string;
+  readonly created_at: string;
+  readonly revoked_at: string | null;
+  /** Shown once. Not retrievable later. */
+  readonly secret: string;
+}
+
+export interface CreatedProjectResponse {
+  readonly project: Project;
+  readonly api_keys: readonly IssuedApiKey[];
+}

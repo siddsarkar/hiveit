@@ -15,16 +15,23 @@ runs in dry-run mode: it opens pull requests and never merges. See the roadmap i
 
 ## Quick start
 
-Requirements: Docker with Compose v2.
+Requirements: Docker with Compose v2. The stack runs from the published image
+`ghcr.io/siddsarkar/hiveit` (amd64 and arm64); nothing is cloned or built.
 
 ```sh
-cp .env.example .env
-# set HIVEIT_ADMIN_TOKEN in .env (at least 32 characters): openssl rand -hex 32
-docker compose up -d --build
+mkdir hiveit && cd hiveit
+curl -fsSLO https://raw.githubusercontent.com/siddsarkar/hiveit/main/deploy/compose.yaml
+curl -fsSL  https://raw.githubusercontent.com/siddsarkar/hiveit/main/deploy/.env.example -o .env
+# set HIVEIT_ADMIN_TOKEN, POSTGRES_PASSWORD and CLICKHOUSE_PASSWORD in .env: openssl rand -hex 32
+docker compose up -d
 ```
 
 Open `http://localhost:3000`. The same origin serves the JSON API and the dashboard, so
 there is no second service and no CORS to configure. Migrations run automatically on boot.
+Upgrade with `docker compose pull && docker compose up -d`; pin a version with
+`HIVEIT_IMAGE=ghcr.io/siddsarkar/hiveit:1.0.0` in `.env`. `deploy/README.md` lists the
+image tags. To build the image from a checkout instead, `cp .env.example .env` at the
+repository root and `docker compose up -d --build`.
 
 Create a project and get its keys (the secrets are shown once):
 
@@ -72,8 +79,11 @@ batch does not double count.
 
 ## Dashboard
 
-The dashboard is a static Next.js export the API container serves from its own origin. It
-asks once for a project **read key** and keeps it in your browser:
+The dashboard is a static Next.js export the API container serves from its own origin. You
+sign in once with the **admin token** (`HIVEIT_ADMIN_TOKEN`), which stays in your browser.
+On a fresh instance it walks you through creating the first project and shows that
+project's keys once; after that every project is one pick away in the sidebar, and
+**New project** lives in the same menu:
 
 - **Overview** leads with the busiest events and their volume.
 - **Trends** plots counts or unique users over time, with breakdowns and property filters.
@@ -89,6 +99,10 @@ To host the dashboard somewhere else, build it (`pnpm --filter @hiveit/dashboard
 serve `apps/dashboard/out`, and set `HIVEIT_CORS_ORIGINS` on the API to that origin.
 
 ## SDKs
+
+```sh
+npm install @hiveit/express   # or @hiveit/next, @hiveit/browser, @hiveit/core
+```
 
 The one line in your backend, with Express:
 
@@ -118,7 +132,7 @@ export const { POST } = createHiveitRoute({ target: process.env.HIVEIT_URL, apiK
 And in the browser, with or without a bundler:
 
 ```html
-<script src="https://unpkg.com/@hiveit/browser/dist/hiveit.iife.js"
+<script src="https://cdn.jsdelivr.net/npm/@hiveit/browser@1/dist/hiveit.iife.js"
         data-endpoint="/api/hiveit/e" data-autocapture></script>
 ```
 
@@ -238,7 +252,9 @@ All bodies are JSON. Errors share one shape:
 | GET | `/metrics` | none | Prometheus metrics (`hiveit_*`). Expose only on a private network. |
 
 Keys go in `Authorization: Bearer <key>`. Write keys are public (they may ship in a
-browser bundle); read keys and the admin token are secrets.
+browser bundle); read keys and the admin token are secrets. Every "read key" endpoint also
+accepts the admin token together with an `X-Hiveit-Project: <project id>` header, which is
+how the dashboard reads whichever project is open; `/e` never accepts the admin token.
 
 Ingestion semantics: events are deduplicated by `event_id` (client-generated UUID), so
 retries are safe. `timestamp` defaults to server receive time; timestamps more than five
@@ -336,6 +352,11 @@ HIVEIT_URL=http://localhost:3000 pnpm --filter @hiveit/dashboard test:e2e
 A dashboard dev server on :3001 needs the API to allow its origin:
 set `HIVEIT_CORS_ORIGINS=http://localhost:3001` on the API and
 `NEXT_PUBLIC_HIVEIT_API_BASE=http://localhost:3000` for the dashboard.
+
+Releasing: tag `vX.Y.Z` on `main` to publish the image; add a changeset (`pnpm changeset`)
+with any SDK change and merge the "version packages" pull request to publish to npm. The
+docs site's "Releasing" page (`apps/docs/src/content/docs/project/releasing.mdx`) has the
+details.
 
 Stack: pnpm workspaces + Turborepo, TypeScript 7 (native), Fastify 5, Zod 4, Postgres 18,
 ClickHouse 26.8, Next.js 16 + React 19 + Tailwind 4 for the dashboard, Vitest 5, Playwright,

@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 import { useEventNames } from "../../api/queries.ts";
-import { useReadKey } from "../../auth/SessionProvider.tsx";
+import { useScope } from "../../projects/ProjectProvider.tsx";
 import { TextInput } from "../ui/primitives.tsx";
 
 /**
@@ -21,8 +21,8 @@ export function EventPicker({
   readonly placeholder?: string;
   readonly ariaLabel: string;
 }) {
-  const readKey = useReadKey();
-  const { data } = useEventNames(readKey);
+  const scope = useScope();
+  const { data } = useEventNames(scope);
   const listId = useId();
 
   return (

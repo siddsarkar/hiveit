@@ -2,8 +2,8 @@
 
 import { type FormEvent, useState } from "react";
 import { useSaveReport } from "../../api/queries.ts";
-import { useReadKey } from "../../auth/SessionProvider.tsx";
 import type { ReportKind } from "../../lib/specs.ts";
+import { useScope } from "../../projects/ProjectProvider.tsx";
 import { Button, TextInput } from "../ui/primitives.tsx";
 
 /**
@@ -25,8 +25,8 @@ export function SaveReportButton({
   readonly defaultName?: string;
   readonly onSaved?: (id: string) => void;
 }) {
-  const readKey = useReadKey();
-  const save = useSaveReport(readKey);
+  const scope = useScope();
+  const save = useSaveReport(scope);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(defaultName ?? "");
   const [saved, setSaved] = useState(false);

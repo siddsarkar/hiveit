@@ -6,23 +6,28 @@ sidebar:
   badge: Start here
 ---
 
-Requirements: Docker with Compose v2.
+Requirements: Docker with Compose v2. No clone, no build: the stack runs from the published
+image.
 
 ## 1. Start the stack
 
 ```sh
-cp .env.example .env
-# set HIVEIT_ADMIN_TOKEN in .env (at least 32 characters): openssl rand -hex 32
-docker compose up -d --build
+mkdir hiveit && cd hiveit
+curl -fsSLO https://raw.githubusercontent.com/siddsarkar/hiveit/main/deploy/compose.yaml
+curl -fsSL  https://raw.githubusercontent.com/siddsarkar/hiveit/main/deploy/.env.example -o .env
+# set HIVEIT_ADMIN_TOKEN, POSTGRES_PASSWORD and CLICKHOUSE_PASSWORD in .env: openssl rand -hex 32
+docker compose up -d
 ```
 
 Open `http://localhost:3000`. The same origin serves the JSON API and the dashboard, so
 there is no second service and no CORS to configure. Migrations run automatically on boot.
+[Install and upgrade](/install) covers pinning a version, upgrading, backups and reverse
+proxies.
 
 ## 2. Create a project
 
-The admin token creates projects. The response holds one write key and one read key, and
-the secrets are shown once.
+Open the dashboard, sign in with the admin token, and it asks you to create the first
+project; the write key and read key are shown once. The same thing over HTTP:
 
 ```sh
 curl -s -X POST http://localhost:3000/api/v1/admin/projects \
@@ -74,4 +79,4 @@ batch does not double count.
 
 - Wire up your app with an SDK: [Express](/sdks/express), [Next.js](/sdks/next) or
   [the browser](/sdks/browser).
-- Open the [dashboard](/concepts/dashboard) and paste the read key.
+- Open the [dashboard](/concepts/dashboard) and sign in with the admin token.

@@ -2,7 +2,6 @@
 
 import { Suspense, useCallback, useMemo, useState } from "react";
 import { useInsights } from "../../api/queries.ts";
-import { useReadKey } from "../../auth/SessionProvider.tsx";
 import { ChartFrame, DataTable } from "../../components/charts/ChartFrame.tsx";
 import { TimeSeriesChart } from "../../components/charts/TimeSeriesChart.tsx";
 import { DateRangePicker } from "../../components/query/DateRangePicker.tsx";
@@ -26,12 +25,13 @@ import {
   isInsightsSpecReady,
   normalizeInsightsSpec,
 } from "../../lib/specs.ts";
+import { useScope } from "../../projects/ProjectProvider.tsx";
 
 const INTERVALS: readonly Interval[] = ["hour", "day", "week", "month"];
 const MAX_EVENTS = 10;
 
 function InsightsBuilder() {
-  const readKey = useReadKey();
+  const scope = useScope();
   const [spec, setSpec] = useState<InsightsSpec>(() => {
     const range = presetRange("30d");
     return { ...defaultInsightsSpec(range, defaultInterval(range)), events: [{ name: "" }] };
@@ -44,7 +44,7 @@ function InsightsBuilder() {
 
   const ready = isInsightsSpecReady(spec);
   const wireSpec = useMemo(() => (ready ? normalizeInsightsSpec(spec) : null), [ready, spec]);
-  const insights = useInsights(readKey, wireSpec);
+  const insights = useInsights(scope, wireSpec);
 
   function patch(next: Partial<InsightsSpec>): void {
     setSpec((previous) => ({ ...previous, ...next }));

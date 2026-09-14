@@ -2,7 +2,6 @@
 
 import { Suspense, useCallback, useMemo, useState } from "react";
 import { useRetention } from "../../api/queries.ts";
-import { useReadKey } from "../../auth/SessionProvider.tsx";
 import { ChartFrame, DataTable } from "../../components/charts/ChartFrame.tsx";
 import { RetentionGrid } from "../../components/charts/RetentionGrid.tsx";
 import { DateRangePicker } from "../../components/query/DateRangePicker.tsx";
@@ -19,11 +18,12 @@ import {
   normalizeRetentionSpec,
   type RetentionSpec,
 } from "../../lib/specs.ts";
+import { useScope } from "../../projects/ProjectProvider.tsx";
 
 const INTERVALS: ReadonlyArray<RetentionSpec["interval"]> = ["day", "week", "month"];
 
 function RetentionBuilder() {
-  const readKey = useReadKey();
+  const scope = useScope();
   const [spec, setSpec] = useState<RetentionSpec>(() => defaultRetentionSpec(presetRange("30d")));
   const [separateReturn, setSeparateReturn] = useState(false);
   const seed = useReportSeed<"retention">(
@@ -36,7 +36,7 @@ function RetentionBuilder() {
 
   const ready = isRetentionSpecReady(spec);
   const wireSpec = useMemo(() => (ready ? normalizeRetentionSpec(spec) : null), [ready, spec]);
-  const retention = useRetention(readKey, wireSpec);
+  const retention = useRetention(scope, wireSpec);
 
   function patch(next: Partial<RetentionSpec>): void {
     setSpec((previous) => ({ ...previous, ...next }));

@@ -3,7 +3,6 @@
 import { Suspense, useState } from "react";
 import { useEvents, usePerson } from "../../api/queries.ts";
 import type { EventListItem } from "../../api/types.ts";
-import { useReadKey } from "../../auth/SessionProvider.tsx";
 import { EventPicker } from "../../components/query/EventPicker.tsx";
 import { PageHeader } from "../../components/shell/AppShell.tsx";
 import {
@@ -17,6 +16,7 @@ import {
 } from "../../components/ui/primitives.tsx";
 import { formatRelative, formatTimestamp } from "../../lib/dates.ts";
 import { formatNumber, truncate } from "../../lib/format.ts";
+import { useScope } from "../../projects/ProjectProvider.tsx";
 
 const PAGE_SIZE = 50;
 
@@ -35,8 +35,8 @@ function propertySummary(properties: Readonly<Record<string, unknown>>): string 
 
 /** The person a distinct id resolves to, shown beside a selected event. */
 function PersonPanel({ distinctId }: { readonly distinctId: string }) {
-  const readKey = useReadKey();
-  const person = usePerson(readKey, distinctId);
+  const scope = useScope();
+  const person = usePerson(scope, distinctId);
 
   if (person.isPending) {
     return <p className="text-[12px] text-ink-muted">Looking up person…</p>;
@@ -74,14 +74,14 @@ function PersonPanel({ distinctId }: { readonly distinctId: string }) {
 }
 
 function Explorer() {
-  const readKey = useReadKey();
+  const scope = useScope();
   const [event, setEvent] = useState("");
   const [distinctId, setDistinctId] = useState("");
   const [cursors, setCursors] = useState<string[]>([]);
   const [selected, setSelected] = useState<EventListItem | null>(null);
 
   const before = cursors.at(-1);
-  const events = useEvents(readKey, {
+  const events = useEvents(scope, {
     event: event.length > 0 ? event : undefined,
     distinct_id: distinctId.length > 0 ? distinctId : undefined,
     before,

@@ -1,15 +1,21 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { FastifyRequest, onRequestAsyncHookHandler } from "fastify";
-import { AuthenticationError, AuthorizationError } from "../errors.ts";
+import { AuthenticationError, AuthorizationError, BadRequestError } from "../errors.ts";
 import { hashApiKey, parseApiKeySecret } from "../modules/projects/api-keys.ts";
 import type { ProjectRepository } from "../modules/projects/repository.ts";
-import type { ApiKeyKind } from "../modules/projects/types.ts";
+import type { ApiKeyKind, Project } from "../modules/projects/types.ts";
 
 export interface AuthContext {
   readonly projectId: string;
-  readonly apiKeyId: string;
+  /** null when the request was authorised by the admin token rather than a key. */
+  readonly apiKeyId: string | null;
   readonly kind: ApiKeyKind;
 }
+
+/** The admin token names the project it wants to read through this header. */
+export const PROJECT_HEADER = "x-hiveit-project";
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -123,15 +129,58 @@ function digest(value: string): Buffer {
   return createHash("sha256").update(value).digest();
 }
 
+/** Constant-time check of a presented token against the configured admin token. */
+export function createAdminTokenMatcher(expectedToken: string): (presented: string) => boolean {
+  const expectedDigest = digest(expectedToken);
+  // Comparing digests keeps the comparison constant-time regardless of length.
+  return (presented) => timingSafeEqual(digest(presented), expectedDigest);
+}
+
 /** onRequest hook: the request must present the operator's admin token. */
 export function requireAdminToken(expectedToken: string): onRequestAsyncHookHandler {
-  const expectedDigest = digest(expectedToken);
+  const matches = createAdminTokenMatcher(expectedToken);
   return async function requireAdminTokenHook(request) {
     const presented = extractBearerToken(request);
-    // Comparing digests keeps the comparison constant-time regardless of length.
-    if (presented === null || !timingSafeEqual(digest(presented), expectedDigest)) {
+    if (presented === null || !matches(presented)) {
       throw new AuthenticationError("Invalid admin token");
     }
+  };
+}
+
+export interface ProjectReadAccessOptions {
+  readonly authenticator: ApiKeyAuthenticator;
+  readonly adminToken: string;
+  /** Resolves a project id or throws NotFoundError. */
+  readonly projects: { requireProject(id: string): Promise<Project> };
+}
+
+/**
+ * onRequest hook for query endpoints: a read key scopes the request to its
+ * own project, as `requireApiKey` does; the admin token may read any project
+ * it names in the `x-hiveit-project` header. That is what the dashboard uses,
+ * so an operator signs in once and switches projects without a key per
+ * project. Ingestion never accepts the admin token: `/e` keeps `requireApiKey`.
+ */
+export function requireProjectRead(options: ProjectReadAccessOptions): onRequestAsyncHookHandler {
+  const withReadKey = requireApiKey(options.authenticator, "read");
+  const isAdminToken = createAdminTokenMatcher(options.adminToken);
+  return async function requireProjectReadHook(request, reply) {
+    const token = extractBearerToken(request);
+    // A well-formed key secret is always treated as a key, so a key can never
+    // be mistaken for the admin token or the other way round.
+    if (token === null || parseApiKeySecret(token) !== null || !isAdminToken(token)) {
+      await withReadKey.call(this, request, reply);
+      return;
+    }
+    const header = request.headers[PROJECT_HEADER];
+    const projectId = Array.isArray(header) ? header[0] : header;
+    if (projectId === undefined || !UUID_PATTERN.test(projectId)) {
+      throw new BadRequestError(
+        `The admin token needs a project id in the ${PROJECT_HEADER} header`,
+      );
+    }
+    const project = await options.projects.requireProject(projectId);
+    request.auth = { projectId: project.id, apiKeyId: null, kind: "read" };
   };
 }
 

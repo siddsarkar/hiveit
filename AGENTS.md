@@ -86,7 +86,8 @@ apps/api/                 Fastify service; also serves the dashboard's export
 apps/dashboard/           Next.js static export the API container serves from its own origin
   src/app/                one route per page; every page is a client component
   src/api/                typed fetch client + React Query hooks (one hook per endpoint)
-  src/auth/               the read key: validation, masking, localStorage
+  src/auth/               the admin token and the chosen project: validation, masking, localStorage
+  src/projects/           ProjectProvider: the project list, the open project, useScope() for hooks
   src/components/charts/  SVG charts; scale.ts and theme.ts hold the pure parts
   src/components/query/   the query builder pieces shared by all three builders
   src/lib/                dates, formatting and the wire spec shapes
@@ -156,8 +157,10 @@ cursor and copies the mapping into ClickHouse (`ReplacingMergeTree(version)`).
 - **Metrics**: `@prometheus-io/client` (the renamed prom-client), `hiveit_` prefix, exposed on `/metrics`. Route labels use the
   route pattern, never the raw URL.
 - **Security defaults**: write keys ingest only, read keys query only, admin token for
-  operator endpoints, constant-time token comparison, keys stored as SHA-256, per-key rate
-  limits, helmet headers, body limits, timestamps clamped, unknown fields rejected.
+  operator endpoints (and, with an `x-hiveit-project` header, for reads of one project:
+  `requireProjectRead` in `plugins/auth.ts`; never for `/e`), constant-time token
+  comparison, keys stored as SHA-256, per-key rate limits, helmet headers, body limits,
+  timestamps clamped, unknown fields rejected.
 - **Dependencies**: prefer the platform (Node 24 has fetch, type stripping, test-free
   timers). pnpm enforces a minimum release age; a brand-new version may be rejected.
 - **SDK packages** (`packages/*`) ship TypeScript source inside the workspace (`exports`
@@ -189,9 +192,12 @@ cursor and copies the mapping into ClickHouse (`ReplacingMergeTree(version)`).
   there is a contract change and needs its own ticket; never "fix" a fixture to make a
   test pass.
 - **The dashboard is a static export, never a Node server.** It has no secrets of its own
-  and no server-side data access: it authenticates with a project read key the operator
-  pastes, and the API container serves the export from the same origin, so there is no CORS
-  in the default deployment. Anything that needs a server belongs in the API.
+  and no server-side data access: the operator signs in with the admin token, which is kept
+  in localStorage and sent as a bearer token; the first run creates the first project, and
+  the open project (sidebar switcher, remembered in localStorage) travels as the
+  `x-hiveit-project` header on every query. The API container serves the export from the
+  same origin, so there is no CORS in the default deployment. Anything that needs a server
+  belongs in the API.
 - **Charts follow the data-viz rules** kept in the `dataviz` skill: categorical hues are
   assigned by fixed slot and never cycled, sequential data uses one hue, a legend is present
   for two or more series and absent for one, text never wears a series color, and every

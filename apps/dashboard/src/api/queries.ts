@@ -8,42 +8,73 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import type { FunnelSpec, InsightsSpec, ReportKind, RetentionSpec } from "../lib/specs.ts";
-import { apiRequest, toQueryString } from "./client.ts";
+import { apiRequest, type Scope, toQueryString } from "./client.ts";
 import type {
+  CreatedProjectResponse,
   EventListResponse,
   EventNamesResponse,
   FunnelResponse,
   InsightsResponse,
   PersonResponse,
+  ProjectListResponse,
   Report,
   ReportListResponse,
   RetentionResponse,
 } from "./types.ts";
 
 /**
- * Query keys start with the read key so switching projects never shows the
- * previous project's cached numbers.
+ * Query keys start with the project id so switching projects never shows the
+ * previous project's cached numbers. The token is not part of any key: signing
+ * out clears the whole cache instead.
  */
-const keys = {
-  eventNames: (readKey: string, days: number) => ["event-names", readKey, days] as const,
-  events: (readKey: string, params: unknown) => ["events", readKey, params] as const,
-  insights: (readKey: string, spec: InsightsSpec) => ["insights", readKey, spec] as const,
-  funnel: (readKey: string, spec: FunnelSpec) => ["funnel", readKey, spec] as const,
-  retention: (readKey: string, spec: RetentionSpec) => ["retention", readKey, spec] as const,
-  reports: (readKey: string) => ["reports", readKey] as const,
-  person: (readKey: string, distinctId: string) => ["person", readKey, distinctId] as const,
+export const keys = {
+  projects: () => ["projects"] as const,
+  eventNames: (projectId: string, days: number) => ["event-names", projectId, days] as const,
+  events: (projectId: string, params: unknown) => ["events", projectId, params] as const,
+  insights: (projectId: string, spec: InsightsSpec) => ["insights", projectId, spec] as const,
+  funnel: (projectId: string, spec: FunnelSpec) => ["funnel", projectId, spec] as const,
+  retention: (projectId: string, spec: RetentionSpec) => ["retention", projectId, spec] as const,
+  reports: (projectId: string) => ["reports", projectId] as const,
+  person: (projectId: string, distinctId: string) => ["person", projectId, distinctId] as const,
 };
 
-export function useEventNames(
-  readKey: string | null,
-  days = 30,
-): UseQueryResult<EventNamesResponse> {
+const NO_SCOPE: Scope = { token: "", projectId: "" };
+
+export function useProjects(token: string | null): UseQueryResult<ProjectListResponse> {
   return useQuery({
-    queryKey: keys.eventNames(readKey ?? "", days),
-    enabled: readKey !== null,
+    queryKey: keys.projects(),
+    enabled: token !== null,
+    queryFn: ({ signal }) =>
+      apiRequest<ProjectListResponse>({ token: token ?? "" }, "/api/v1/admin/projects", {
+        signal,
+      }),
+  });
+}
+
+/**
+ * The created project is not added to the list here: the caller shows the
+ * issued keys first (they are revealed once) and adopts the project when the
+ * user is done reading them.
+ */
+export function useCreateProject(
+  token: string | null,
+): UseMutationResult<CreatedProjectResponse, Error, { readonly name: string }> {
+  return useMutation({
+    mutationFn: (input) =>
+      apiRequest<CreatedProjectResponse>({ token: token ?? "" }, "/api/v1/admin/projects", {
+        method: "POST",
+        body: { name: input.name },
+      }),
+  });
+}
+
+export function useEventNames(scope: Scope | null, days = 30): UseQueryResult<EventNamesResponse> {
+  return useQuery({
+    queryKey: keys.eventNames(scope?.projectId ?? "", days),
+    enabled: scope !== null,
     staleTime: 60_000,
     queryFn: ({ signal }) =>
-      apiRequest<EventNamesResponse>(readKey ?? "", `/api/v1/events/names?days=${days}`, {
+      apiRequest<EventNamesResponse>(scope ?? NO_SCOPE, `/api/v1/events/names?days=${days}`, {
         signal,
       }),
   });
@@ -57,17 +88,17 @@ export interface EventListParams {
 }
 
 export function useEvents(
-  readKey: string | null,
+  scope: Scope | null,
   params: EventListParams,
 ): UseQueryResult<EventListResponse> {
   return useQuery({
-    queryKey: keys.events(readKey ?? "", params),
-    enabled: readKey !== null,
+    queryKey: keys.events(scope?.projectId ?? "", params),
+    enabled: scope !== null,
     // The explorer is a live tail; a short stale time keeps paging snappy.
     staleTime: 5_000,
     queryFn: ({ signal }) =>
       apiRequest<EventListResponse>(
-        readKey ?? "",
+        scope ?? NO_SCOPE,
         `/api/v1/events${toQueryString({ ...params })}`,
         {
           signal,
@@ -77,16 +108,16 @@ export function useEvents(
 }
 
 export function usePerson(
-  readKey: string | null,
+  scope: Scope | null,
   distinctId: string | null,
 ): UseQueryResult<PersonResponse> {
   return useQuery({
-    queryKey: keys.person(readKey ?? "", distinctId ?? ""),
-    enabled: readKey !== null && distinctId !== null,
+    queryKey: keys.person(scope?.projectId ?? "", distinctId ?? ""),
+    enabled: scope !== null && distinctId !== null,
     retry: false,
     queryFn: ({ signal }) =>
       apiRequest<PersonResponse>(
-        readKey ?? "",
+        scope ?? NO_SCOPE,
         `/api/v1/persons${toQueryString({ distinct_id: distinctId ?? "" })}`,
         { signal },
       ),
@@ -94,16 +125,16 @@ export function usePerson(
 }
 
 export function useInsights(
-  readKey: string | null,
+  scope: Scope | null,
   spec: InsightsSpec | null,
 ): UseQueryResult<InsightsResponse> {
   return useQuery({
-    queryKey: keys.insights(readKey ?? "", spec ?? ({} as InsightsSpec)),
-    enabled: readKey !== null && spec !== null,
+    queryKey: keys.insights(scope?.projectId ?? "", spec ?? ({} as InsightsSpec)),
+    enabled: scope !== null && spec !== null,
     // Keeps the previous render on screen while a new range loads.
     placeholderData: (previous) => previous,
     queryFn: ({ signal }) =>
-      apiRequest<InsightsResponse>(readKey ?? "", "/api/v1/query/insights", {
+      apiRequest<InsightsResponse>(scope ?? NO_SCOPE, "/api/v1/query/insights", {
         method: "POST",
         body: spec,
         signal,
@@ -112,15 +143,15 @@ export function useInsights(
 }
 
 export function useFunnel(
-  readKey: string | null,
+  scope: Scope | null,
   spec: FunnelSpec | null,
 ): UseQueryResult<FunnelResponse> {
   return useQuery({
-    queryKey: keys.funnel(readKey ?? "", spec ?? ({} as FunnelSpec)),
-    enabled: readKey !== null && spec !== null,
+    queryKey: keys.funnel(scope?.projectId ?? "", spec ?? ({} as FunnelSpec)),
+    enabled: scope !== null && spec !== null,
     placeholderData: (previous) => previous,
     queryFn: ({ signal }) =>
-      apiRequest<FunnelResponse>(readKey ?? "", "/api/v1/query/funnels", {
+      apiRequest<FunnelResponse>(scope ?? NO_SCOPE, "/api/v1/query/funnels", {
         method: "POST",
         body: spec,
         signal,
@@ -129,15 +160,15 @@ export function useFunnel(
 }
 
 export function useRetention(
-  readKey: string | null,
+  scope: Scope | null,
   spec: RetentionSpec | null,
 ): UseQueryResult<RetentionResponse> {
   return useQuery({
-    queryKey: keys.retention(readKey ?? "", spec ?? ({} as RetentionSpec)),
-    enabled: readKey !== null && spec !== null,
+    queryKey: keys.retention(scope?.projectId ?? "", spec ?? ({} as RetentionSpec)),
+    enabled: scope !== null && spec !== null,
     placeholderData: (previous) => previous,
     queryFn: ({ signal }) =>
-      apiRequest<RetentionResponse>(readKey ?? "", "/api/v1/query/retention", {
+      apiRequest<RetentionResponse>(scope ?? NO_SCOPE, "/api/v1/query/retention", {
         method: "POST",
         body: spec,
         signal,
@@ -145,12 +176,12 @@ export function useRetention(
   });
 }
 
-export function useReports(readKey: string | null): UseQueryResult<ReportListResponse> {
+export function useReports(scope: Scope | null): UseQueryResult<ReportListResponse> {
   return useQuery({
-    queryKey: keys.reports(readKey ?? ""),
-    enabled: readKey !== null,
+    queryKey: keys.reports(scope?.projectId ?? ""),
+    enabled: scope !== null,
     queryFn: ({ signal }) =>
-      apiRequest<ReportListResponse>(readKey ?? "", "/api/v1/reports", { signal }),
+      apiRequest<ReportListResponse>(scope ?? NO_SCOPE, "/api/v1/reports", { signal }),
   });
 }
 
@@ -162,28 +193,28 @@ export interface SaveReportInput {
 }
 
 export function useSaveReport(
-  readKey: string | null,
+  scope: Scope | null,
 ): UseMutationResult<Report, Error, SaveReportInput> {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (input: SaveReportInput) =>
       apiRequest<Report>(
-        readKey ?? "",
+        scope ?? NO_SCOPE,
         input.id === undefined ? "/api/v1/reports" : `/api/v1/reports/${input.id}`,
         {
           method: input.id === undefined ? "POST" : "PUT",
           body: { kind: input.kind, name: input.name, spec: input.spec },
         },
       ),
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.reports(readKey ?? "") }),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.reports(scope?.projectId ?? "") }),
   });
 }
 
-export function useDeleteReport(readKey: string | null): UseMutationResult<void, Error, string> {
+export function useDeleteReport(scope: Scope | null): UseMutationResult<void, Error, string> {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (id: string) =>
-      apiRequest<void>(readKey ?? "", `/api/v1/reports/${id}`, { method: "DELETE" }),
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.reports(readKey ?? "") }),
+      apiRequest<void>(scope ?? NO_SCOPE, `/api/v1/reports/${id}`, { method: "DELETE" }),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.reports(scope?.projectId ?? "") }),
   });
 }
