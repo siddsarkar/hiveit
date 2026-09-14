@@ -19,10 +19,16 @@
     "prepare": "husky",
     "test:bundle": "turbo run test:bundle",
     "gate:migrations": "node tooling/gate/src/cli.ts migrations",
-    "gate:blast-radius": "node tooling/gate/src/cli.ts blast-radius"
+    "gate:blast-radius": "node tooling/gate/src/cli.ts blast-radius",
+    "changeset": "changeset",
+    "release:check": "node scripts/sync-sdk-versions.mjs --check && pnpm --filter \"./packages/*\" exec pnpm pack --pack-destination ../../.packs",
+    "release": "pnpm --filter \"./packages/*\" build && pnpm publish -r --filter \"./packages/*\" --access public --no-git-checks && changeset tag",
+    "version-packages": "changeset version && node scripts/sync-sdk-versions.mjs && pnpm install --lockfile-only && biome format --write packages"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.12",
+    "@changesets/changelog-github": "^1.0.1",
+    "@changesets/cli": "^3.0.2",
     "husky": "^9.1.7",
     "lint-staged": "^17.5.0",
     "turbo": "^2.10.12",

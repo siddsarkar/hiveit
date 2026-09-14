@@ -37,3 +37,4 @@ Thumbs.db
 # Agent loop state (cost ledger) and the worktrees the autonomous loop cuts
 .agent-state/
 .claude/worktrees/
+.packs

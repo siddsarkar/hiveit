@@ -1,0 +1,18 @@
+{
+  "$schema": "https://unpkg.com/@changesets/config@3.1.1/schema.json",
+  "changelog": ["@changesets/changelog-github", { "repo": "siddsarkar/hiveit" }],
+  "commit": false,
+  "fixed": [["@hiveit/core", "@hiveit/express", "@hiveit/browser", "@hiveit/next"]],
+  "linked": [],
+  "access": "public",
+  "baseBranch": "main",
+  "updateInternalDependencies": "patch",
+  "ignore": [
+    "@hiveit/api",
+    "@hiveit/dashboard",
+    "@hiveit/docs",
+    "@hiveit/agent",
+    "@hiveit/gate",
+    "@hiveit/tsconfig"
+  ]
+}

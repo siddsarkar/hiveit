@@ -1,7 +1,26 @@
 {
   "name": "@hiveit/express",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "hiveit analytics for Express: server-side tracking on req.hiveit and a proxy route for browser events.",
+  "keywords": [
+    "analytics",
+    "product-analytics",
+    "hiveit",
+    "express",
+    "middleware",
+    "self-hosted"
+  ],
+  "homepage": "https://github.com/siddsarkar/hiveit/tree/main/packages/express#readme",
+  "bugs": {
+    "url": "https://github.com/siddsarkar/hiveit/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/siddsarkar/hiveit.git",
+    "directory": "packages/express"
+  },
+  "license": "MIT",
+  "author": "Siddhartha Sarkar",
   "type": "module",
   "sideEffects": false,
   "exports": {

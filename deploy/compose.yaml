@@ -1,0 +1,77 @@
+name: hiveit
+
+# The hiveit stack from published images. Nothing here is built on your machine.
+#
+#   mkdir hiveit && cd hiveit
+#   curl -fsSLO https://raw.githubusercontent.com/siddsarkar/hiveit/main/deploy/compose.yaml
+#   curl -fsSL  https://raw.githubusercontent.com/siddsarkar/hiveit/main/deploy/.env.example -o .env
+#   # set HIVEIT_ADMIN_TOKEN in .env:  openssl rand -hex 32
+#   docker compose up -d
+#
+# Upgrade:  docker compose pull && docker compose up -d
+# Pin:      HIVEIT_IMAGE=ghcr.io/siddsarkar/hiveit:1.0.0 in .env (default: the latest 1.x)
+#
+# http://localhost:3000 serves both the JSON API and the dashboard. Migrations run on
+# boot and are expand-only, so a newer image always runs against the previous schema.
+services:
+  hiveit:
+    image: ${HIVEIT_IMAGE:-ghcr.io/siddsarkar/hiveit:1}
+    ports:
+      - "${HIVEIT_PORT:-3000}:3000"
+    environment:
+      HIVEIT_HOST: 0.0.0.0
+      HIVEIT_PORT: "3000"
+      HIVEIT_LOG_LEVEL: ${HIVEIT_LOG_LEVEL:-info}
+      HIVEIT_TRUST_PROXY: ${HIVEIT_TRUST_PROXY:-false}
+      HIVEIT_POSTGRES_URL: postgres://hiveit:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/hiveit
+      HIVEIT_CLICKHOUSE_URL: http://clickhouse:8123
+      HIVEIT_CLICKHOUSE_USER: hiveit
+      HIVEIT_CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?Set CLICKHOUSE_PASSWORD in .env}
+      HIVEIT_CLICKHOUSE_DATABASE: hiveit
+      HIVEIT_ADMIN_TOKEN: ${HIVEIT_ADMIN_TOKEN:?Set HIVEIT_ADMIN_TOKEN in .env (openssl rand -hex 32)}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      clickhouse:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: hiveit
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: hiveit
+    # Not published on the host: only the hiveit service talks to the databases.
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hiveit -d hiveit"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.8
+    environment:
+      CLICKHOUSE_USER: hiveit
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      CLICKHOUSE_DB: hiveit
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    healthcheck:
+      test: ["CMD-SHELL", "wget --spider -q http://127.0.0.1:8123/ping || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  clickhouse-data:

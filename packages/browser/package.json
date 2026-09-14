@@ -1,7 +1,26 @@
 {
   "name": "@hiveit/browser",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "hiveit analytics for the browser: anonymous ids, pageviews, optional click autocapture. Also ships a <script> build.",
+  "keywords": [
+    "analytics",
+    "product-analytics",
+    "hiveit",
+    "browser",
+    "pageview",
+    "autocapture"
+  ],
+  "homepage": "https://github.com/siddsarkar/hiveit/tree/main/packages/browser#readme",
+  "bugs": {
+    "url": "https://github.com/siddsarkar/hiveit/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/siddsarkar/hiveit.git",
+    "directory": "packages/browser"
+  },
+  "license": "MIT",
+  "author": "Siddhartha Sarkar",
   "type": "module",
   "sideEffects": false,
   "exports": {

@@ -1,7 +1,26 @@
 {
   "name": "@hiveit/next",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "hiveit analytics for Next.js: a proxy route handler, a client provider with automatic pageviews, and a server-side client.",
+  "keywords": [
+    "analytics",
+    "product-analytics",
+    "hiveit",
+    "nextjs",
+    "react",
+    "self-hosted"
+  ],
+  "homepage": "https://github.com/siddsarkar/hiveit/tree/main/packages/next#readme",
+  "bugs": {
+    "url": "https://github.com/siddsarkar/hiveit/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/siddsarkar/hiveit.git",
+    "directory": "packages/next"
+  },
+  "license": "MIT",
+  "author": "Siddhartha Sarkar",
   "type": "module",
   "sideEffects": false,
   "exports": {
