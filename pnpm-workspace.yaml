@@ -2,6 +2,7 @@ packages:
   - apps/*
   - packages/*
   - tooling/*
+  - examples/*
 
 # pnpm blocks dependency postinstall scripts by default. Nothing in the tree
 # needs one today; add entries here (e.g. `sharp: true`) only when `pnpm install`

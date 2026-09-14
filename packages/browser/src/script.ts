@@ -64,6 +64,8 @@ const api: ScriptGlobal = {
   alias: (alias) => require().alias(alias),
   reset: () => require().reset(),
   flush: () => require().flush(),
+  start: () => require().start(),
+  stop: () => require().stop(),
   shutdown: () => require().shutdown(),
 };
 

@@ -129,6 +129,9 @@ export const { POST } = createHiveitRoute({ target: process.env.HIVEIT_URL, apiK
 <HiveitProvider endpoint="/api/hiveit/e" autocapture>{children}</HiveitProvider>
 ```
 
+`examples/with-nextjs` is a complete App Router app wired this way, including a server action
+that tracks from the server; it runs against the compose stack with one write key.
+
 And in the browser, with or without a bundler:
 
 ```html

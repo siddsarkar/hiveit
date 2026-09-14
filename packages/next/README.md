@@ -10,14 +10,18 @@ tracks App Router navigation, and a client for your server code.
 import { createHiveitRoute } from "@hiveit/next";
 
 export const { POST } = createHiveitRoute({
-  target: process.env.HIVEIT_URL ?? "http://hiveit:3000",
-  apiKey: process.env.HIVEIT_WRITE_KEY ?? "",
+  target: process.env.HIVEIT_URL,
+  apiKey: process.env.HIVEIT_WRITE_KEY,
 });
 ```
 
 Events now travel to your own domain: no CORS, no ad-blocked third-party host, and the write
 key never reaches the browser. The service's status and body are passed straight back, so the
 SDK's retries behave as if it had reached the service.
+
+The options are checked on the first request rather than at import, because `next build`
+evaluates route modules without your deployment's environment. A route without a `target` or
+`apiKey` answers `500 not_configured` and logs the reason once.
 
 ## 2. The provider
 

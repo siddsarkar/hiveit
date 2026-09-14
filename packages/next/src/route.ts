@@ -1,8 +1,13 @@
 export interface HiveitRouteOptions {
   /** Base URL of the hiveit service, e.g. `http://hiveit:3000`. */
-  readonly target: string;
-  /** Write key added to every forwarded batch so it never ships to browsers. */
-  readonly apiKey: string;
+  readonly target: string | undefined;
+  /**
+   * Write key added to every forwarded batch so it never ships to browsers.
+   * `undefined` is accepted so `process.env.HIVEIT_WRITE_KEY` can be passed
+   * as is: `next build` evaluates route modules without your secrets, and a
+   * missing key must not break the build. It fails the first request instead.
+   */
+  readonly apiKey: string | undefined;
   readonly fetch?: typeof fetch | undefined;
   readonly timeoutMs?: number | undefined;
   readonly maxBodyBytes?: number | undefined;
@@ -32,21 +37,40 @@ export interface HiveitRoute {
  *
  * Batches are forwarded verbatim and the service's status and body are passed
  * back, so the SDK's retry logic behaves as if it had reached the service.
+ *
+ * Options are checked on the first request, not here: Next.js evaluates route
+ * modules at build time, where environment variables are usually absent. A
+ * misconfigured route answers 500 `not_configured` and reports the reason
+ * through `console.error` once.
  */
 export function createHiveitRoute(options: HiveitRouteOptions): HiveitRoute {
-  const target = options.target.replace(/\/+$/, "");
-  if (target.length === 0) {
-    throw new TypeError("createHiveitRoute: target must be the service base URL");
-  }
-  if (typeof options.apiKey !== "string" || options.apiKey.length === 0) {
-    throw new TypeError("createHiveitRoute: apiKey is required");
-  }
-  const endpoint = `${target}/e`;
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
+  let reported = false;
+
+  function configuration(): { endpoint: string; apiKey: string } | string {
+    const target = (options.target ?? "").replace(/\/+$/, "");
+    if (target.length === 0) {
+      return "createHiveitRoute: target must be the service base URL";
+    }
+    if (typeof options.apiKey !== "string" || options.apiKey.length === 0) {
+      return "createHiveitRoute: apiKey is required";
+    }
+    return { endpoint: `${target}/e`, apiKey: options.apiKey };
+  }
 
   return {
     async POST(request: Request): Promise<Response> {
+      const config = configuration();
+      if (typeof config === "string") {
+        if (!reported) {
+          reported = true;
+          console.error(config);
+        }
+        return errorResponse(500, "not_configured", config);
+      }
+      const { endpoint, apiKey } = config;
+
       const body = await request.text();
       if (body.length === 0) {
         return errorResponse(400, "bad_request", "Expected a JSON body");
@@ -58,7 +82,7 @@ export function createHiveitRoute(options: HiveitRouteOptions): HiveitRoute {
 
       const headers: Record<string, string> = {
         "content-type": "application/json",
-        authorization: `Bearer ${options.apiKey}`,
+        authorization: `Bearer ${apiKey}`,
       };
       const requestId = request.headers.get("x-request-id");
       if (requestId !== null) {
