@@ -1,0 +1,30 @@
+---
+title: Dashboard
+description: The static dashboard the API container serves, and how to host it elsewhere.
+sidebar:
+  order: 12
+---
+
+The dashboard is a static Next.js export the API container serves from its own origin. It
+asks once for a project **read key** and keeps it in your browser. It has no secrets of its
+own and no server-side data access.
+
+## Pages
+
+- **Overview** leads with the busiest events and their volume.
+- **Trends** plots counts or unique users over time, with breakdowns and property filters.
+- **Funnels** shows how many users complete steps in order inside a conversion window.
+- **Retention** draws the cohort grid.
+- **Events** is the raw stream, and resolves the person behind any distinct id.
+- **Reports** stores queries by name so a team shares the same definitions.
+
+Every chart has a table view holding the same numbers, so nothing is only reachable by
+hovering, and light and dark themes are both first-class.
+
+## Hosting it somewhere else
+
+1. Build it: `pnpm --filter @hiveit/dashboard build`.
+2. Serve `apps/dashboard/out`.
+3. Set `HIVEIT_CORS_ORIGINS` on the API to that origin.
+
+To run the API without the dashboard, unset `HIVEIT_DASHBOARD_DIR`.

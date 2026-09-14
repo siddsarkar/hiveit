@@ -1,0 +1,61 @@
+---
+title: "@hiveit/browser"
+description: Anonymous ids, pageviews and optional click autocapture, with or without a bundler.
+sidebar:
+  order: 24
+---
+
+## With a bundler
+
+```ts
+import { hiveit } from "@hiveit/browser";
+
+const analytics = hiveit({ endpoint: "/api/hiveit/e", autocapture: true });
+
+analytics.track("signup", { plan: "pro" });
+analytics.identify("user-42");
+analytics.reset(); // on log out: a fresh anonymous id from here on
+```
+
+`hiveit()` is safe to call during server rendering: with no `window` it installs no
+listeners and keeps nothing, so the same code runs in both places.
+
+## Without a bundler
+
+```html
+<script src="https://unpkg.com/@hiveit/browser/dist/hiveit.iife.js"
+        data-endpoint="/api/hiveit/e" data-autocapture></script>
+```
+
+| Attribute | Effect |
+| --- | --- |
+| `data-endpoint` | Where batches go. Without it, call `hiveit.init({ endpoint })`. |
+| `data-autocapture` | Turns on click autocapture (unless set to `"false"`). |
+| `data-pageviews="false"` | Turns off automatic pageviews. |
+| `data-api-key` | A write key, when you are not going through a proxy. |
+
+## Options
+
+Everything in the [core options](/sdks/core#options) except `storage`, plus:
+
+| Option | Default | Notes |
+| --- | --- | --- |
+| `endpoint` | required | Point it at a proxy route on your own domain. |
+| `pageviews` | `true` | `$pageview` on load and on every client-side navigation. |
+| `autocapture` | `false` | `$autocapture_click` for clicks on interactive elements. |
+| `persistQueue` | `true` | Keeps unsent events in `localStorage` so a reload does not lose them. |
+| `storageKeyPrefix` | `""` | Namespaces storage keys when several instances share an origin. |
+| `scope` | `window` | Pass a stub for tests, or omit on a server. |
+
+The returned client has `track`, `page`, `identify`, `alias`, `reset`, `flush`, `shutdown`,
+`distinctId`, `anonymousId` and `isIdentified`.
+
+## Privacy
+
+Every event carries page context (`$current_url`, `$referrer`, campaign parameters,
+viewport) with the query string and hash stripped, because those routinely carry tokens.
+Campaign parameters are added back by name.
+
+Autocapture never reads what a user typed: it reads `textContent` and authored attributes
+only and skips sensitive input types outright. Add `data-hiveit-no-capture` to exclude any
+subtree, and `data-hiveit-name` to give an element a stable name.

@@ -1,0 +1,66 @@
+---
+title: "@hiveit/core"
+description: The zero-dependency, isomorphic client every other SDK wraps.
+sidebar:
+  order: 21
+---
+
+`@hiveit/core` is the client underneath every adapter: batching, retries with back-off, a
+bounded offline queue, and `identify`/`alias`/`reset` semantics. It has zero runtime
+dependencies and runs anywhere `fetch` does.
+
+It never throws after construction. Every problem goes to `onError`.
+
+## Create a client
+
+```ts
+import { HiveitClient } from "@hiveit/core";
+
+const client = new HiveitClient({
+  endpoint: "http://hiveit:3000/e", // or a proxy route such as /api/hiveit/e
+  apiKey: process.env.HIVEIT_WRITE_KEY, // omit when a proxy adds it
+});
+```
+
+## Send events
+
+```ts
+client.capture({ event: "order_placed", distinctId: "user-42", properties: { total: 4200 } });
+
+client.identify({ distinctId: "user-42", anonymousId: "anon-1", properties: { plan: "pro" } });
+client.alias({ distinctId: "user-42", alias: "legacy-7" });
+
+await client.flush(); // deliver what is queued, with retries
+await client.shutdown(); // final delivery attempt, then refuse new events
+```
+
+## One end user
+
+`client.user()` returns a stateful view that starts anonymous with a generated id and keeps
+track of identity for you:
+
+```ts
+const user = client.user();
+user.track("page_view"); // sent under the anonymous id
+user.identify("user-42", { plan: "pro" }); // merges the anonymous history into user-42
+```
+
+Identifying a different user afterwards switches identity without merging, so two real
+people are never joined by accident. See [Identity](/concepts/identity).
+
+## Options
+
+| Option | Default | Notes |
+| --- | --- | --- |
+| `endpoint` | required | Ingest endpoint or a proxy route. |
+| `apiKey` | none | Write key (`hvw_...`). Omit when a proxy adds it. |
+| `flushAt` | `20` | Events per batch. |
+| `flushIntervalMs` | `1000` | How often the queue flushes. |
+| `maxQueueSize` | `1000` | The offline queue is bounded. |
+| `maxRetries` | `5` | |
+| `retryBaseMs` / `retryMaxMs` | `500` / `30000` | Back-off bounds. |
+| `requestTimeoutMs` | `10000` | |
+| `storage` | none | Persists the queue across restarts or page loads. |
+| `onError` | `console.error` | Receives every problem the client swallows. |
+| `sdk` | `@hiveit/core` | Adapters identify themselves here. |
+| `fetch`, `now`, `generateId`, `random`, `transport` | platform | Injection points for tests and custom protocols. |

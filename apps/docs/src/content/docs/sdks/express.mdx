@@ -1,0 +1,57 @@
+---
+title: "@hiveit/express"
+description: req.hiveit on every request, plus the proxy route browsers post to.
+sidebar:
+  order: 22
+---
+
+The one line in your backend, with Express:
+
+```ts
+import { createClient, hiveit, hiveitProxy } from "@hiveit/express";
+
+const client = createClient({ endpoint: "http://hiveit:3000/e", apiKey: process.env.HIVEIT_WRITE_KEY });
+app.use("/api/hiveit", hiveitProxy({ target: "http://hiveit:3000", apiKey: process.env.HIVEIT_WRITE_KEY }));
+app.use(hiveit({ client, distinctId: (req) => req.user?.id }));
+
+app.post("/orders", (req, res) => {
+  req.hiveit.track("order_placed", { total: 4200 });
+  res.sendStatus(201);
+});
+```
+
+## `hiveit()` middleware
+
+Puts `req.hiveit` on every request: the client bound to the id resolved for that request.
+
+| Option | Notes |
+| --- | --- |
+| `client` | A client from `createClient` (takes the [core options](/sdks/core#options)). |
+| `distinctId` | `(req) => string \| undefined`: the logged-in user id, or the anonymous id your browser SDK stores in a cookie. |
+
+`req.hiveit` exposes:
+
+- `track(event, properties?, { distinctId?, timestamp? })`
+- `identify(distinctId, properties?)`: when the request carried a different anonymous id,
+  the service merges that history into the user. Later calls in the same request are
+  attributed to the user.
+- `alias(alias, { distinctId? })`
+- `distinctId`
+
+When no id can be resolved, the call is dropped and reported to `onError` as
+`missing_distinct_id`.
+
+## `hiveitProxy()` route
+
+Mount it under any prefix and point the [browser SDK](/sdks/browser) at `<prefix>/e`.
+Batches are forwarded verbatim with the write key attached, and the service's status and
+body are passed back, so the browser SDK's retry logic behaves as if it talked to the
+service.
+
+| Option | Default | Notes |
+| --- | --- | --- |
+| `target` | required | Base URL of the service, e.g. `http://hiveit:3000`. |
+| `apiKey` | required | Write key added to every forwarded batch so it never ships to browsers. |
+| `timeoutMs` | `10000` | |
+| `maxBodyBytes` | 2 MiB | Matches the service's own ingest body limit. |
+| `fetch` | platform | |

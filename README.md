@@ -322,6 +322,7 @@ docker compose up -d postgres clickhouse
 cp .env.example .env                  # localhost URLs are already in there
 pnpm --filter @hiveit/api dev         # http://localhost:3000, restarts on change
 pnpm --filter @hiveit/dashboard dev   # http://localhost:3001, calls the API above
+pnpm --filter @hiveit/docs dev        # http://localhost:3002, the documentation site
 
 pnpm check                            # lint + typecheck + migration lint + tests + build + bundle
 HIVEIT_TEST_POSTGRES_URL=postgres://hiveit:hiveit@localhost:5433/hiveit \

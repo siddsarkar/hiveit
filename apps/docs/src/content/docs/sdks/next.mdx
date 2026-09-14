@@ -1,0 +1,65 @@
+---
+title: "@hiveit/next"
+description: The App Router proxy route, a client provider with useAnalytics, and a server client.
+sidebar:
+  order: 23
+---
+
+On Next.js the integration is a route handler and a provider.
+
+## Proxy route
+
+```ts
+// app/api/hiveit/e/route.ts
+import { createHiveitRoute } from "@hiveit/next";
+
+export const { POST } = createHiveitRoute({
+  target: process.env.HIVEIT_URL,
+  apiKey: process.env.HIVEIT_WRITE_KEY,
+});
+```
+
+Events travel first-party, so there is no CORS, no ad-blocked third-party host, and the
+write key stays on the server. Options match the [Express proxy](/sdks/express#hiveitproxy-route):
+`target`, `apiKey`, `timeoutMs`, `maxBodyBytes`, `fetch`.
+
+## Provider
+
+```tsx
+// app/layout.tsx
+import { HiveitProvider } from "@hiveit/next/client";
+
+<HiveitProvider endpoint="/api/hiveit/e" autocapture>
+  {children}
+</HiveitProvider>;
+```
+
+The provider takes the [browser options](/sdks/browser#options). `pageviews` (default
+`true`) sends a `$pageview` on first render and on every App Router navigation, driven by
+`usePathname` and `useSearchParams`, because the router is the authority on when a route
+actually changed.
+
+Inside client components:
+
+```tsx
+import { useAnalytics } from "@hiveit/next/client";
+
+const analytics = useAnalytics();
+analytics.track("signup", { plan: "pro" });
+```
+
+`useAnalytics()` exposes `track`, `page`, `identify`, `alias`, `reset`, `distinctId` and
+`isIdentified`.
+
+## Server client
+
+```ts
+import { getSharedClient } from "@hiveit/next/server";
+
+const client = getSharedClient({ endpoint: process.env.HIVEIT_URL + "/e", apiKey: process.env.HIVEIT_WRITE_KEY });
+```
+
+`getSharedClient` creates one module-level client for a long-running server and reuses it,
+so batching actually batches. It is not for serverless: there, call `createClient` per
+request and `flush()` it before responding. `resetSharedClient()` drops the shared client
+after a final delivery attempt.

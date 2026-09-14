@@ -1,0 +1,53 @@
+---
+title: Introduction
+description: What hiveit is, what it is not, and how an event travels through it.
+sidebar:
+  order: 0
+---
+
+hiveit is self-hosted product analytics: one Docker container, one line in your backend.
+
+Explicit events (`track("signup", {...})`) flow through a route you mount in your own app,
+land in ClickHouse, and come back as insights. No third-party services, no data leaving
+your infrastructure.
+
+## What you get
+
+- **Ingestion** of explicit events over one HTTP endpoint, deduplicated by event id.
+- **Three query types**: trends (insights), ordered funnels and retention cohort grids.
+- **Identity**: anonymous ids merge into known users, and every query counts persons.
+- **A dashboard** served from the same container: overview, trends, funnels, retention,
+  the raw event stream and saved reports.
+- **Four SDKs**: [`@hiveit/core`](/sdks/core), [`@hiveit/express`](/sdks/express),
+  [`@hiveit/next`](/sdks/next) and [`@hiveit/browser`](/sdks/browser).
+
+## Why a proxy route
+
+Browsers do not talk to hiveit directly. Your app mounts a proxy route (Express or
+Next.js) on its own domain, and the browser SDK posts to it. That means:
+
+- no CORS to configure,
+- no ad-blocked third-party host,
+- the write key stays on your server.
+
+## How an event travels
+
+**Ingestion.** SDK → `POST /e` (write key) → validation → normalisation → an in-memory
+buffer that flushes on size or interval, retrying with back-off → the ClickHouse `events`
+table, keyed on the event id so re-sent batches never double count.
+
+**Query.** `POST /api/v1/query/<type>` (read key) → validated spec → parameterised SQL →
+ClickHouse → a dense result with every bucket filled. Anything that counts users resolves
+distinct ids to persons first, so merged ids count once.
+
+**Identity.** `$identify` and `$create_alias` events are applied in Postgres before the
+batch is buffered. The person mapping is then mirrored into ClickHouse every few seconds.
+See [Identity](/concepts/identity).
+
+## Out of scope for v1
+
+Cohorts, feature flags, session replay, alerts, auto-capture of every HTTP request,
+per-project timezones (everything is UTC), self-service signup and a multi-node ClickHouse
+topology.
+
+Next: [Quick start](/quick-start).

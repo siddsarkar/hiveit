@@ -1,0 +1,32 @@
+---
+title: SDKs
+description: Which package to use, and how events reach the service from each one.
+sidebar:
+  order: 20
+  label: Overview
+---
+
+| Package | For |
+| --- | --- |
+| [`@hiveit/core`](/sdks/core) | The client every adapter wraps. Zero dependencies, isomorphic. |
+| [`@hiveit/express`](/sdks/express) | `req.hiveit` on every request, plus the browser proxy route. |
+| [`@hiveit/next`](/sdks/next) | App Router proxy route, `<HiveitProvider>`, `useAnalytics()`, a server client. |
+| [`@hiveit/browser`](/sdks/browser) | Anonymous ids, pageviews, optional click autocapture. Also a `<script>` build. |
+
+## How they fit together
+
+Browsers send events to `/api/hiveit/e` on your own domain, and the proxy route in your
+backend ([Express](/sdks/express#hiveitproxy-route) or [Next.js](/sdks/next#proxy-route))
+attaches the write key and forwards the batch. There is no CORS, no ad-blocked third-party
+host, and the write key never ships to the browser.
+
+Server-side events go straight to the service with the write key, through the same
+`@hiveit/core` client.
+
+## Shared guarantees
+
+- **They never throw after construction.** Every problem goes to `onError`.
+- **Batching and retries live in one place.** Adapters wrap `HiveitClient` rather than
+  reimplementing queueing, and identify themselves through the `sdk` option.
+- **Contract tests hold them to the service.** A scripted scenario must produce a pinned
+  wire payload, and the real HTTP service must store exactly what that payload describes.

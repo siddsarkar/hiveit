@@ -5,5 +5,8 @@ packages:
 
 # pnpm blocks dependency postinstall scripts by default. Nothing in the tree
 # needs one today; add entries here (e.g. `sharp: true`) only when `pnpm install`
-# warns about "Ignored build scripts".
-allowBuilds: {}
+# warns about "Ignored build scripts". The docs site (apps/docs) pulls in esbuild
+# and sharp, which ship prebuilt binaries, so their scripts are declined explicitly.
+allowBuilds:
+  esbuild: false
+  sharp: false

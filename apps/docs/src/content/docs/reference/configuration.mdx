@@ -1,0 +1,33 @@
+---
+title: Configuration
+description: Every environment variable the service reads, with its default.
+sidebar:
+  order: 31
+---
+
+Everything is an environment variable, validated on boot. `.env.example` lists the ones you
+typically set.
+
+| Variable | Default | Notes |
+| --- | --- | --- |
+| `HIVEIT_ADMIN_TOKEN` | required | At least 32 characters. Guards `/api/v1/admin/*`. |
+| `HIVEIT_POSTGRES_URL` | required | `postgres://user:pass@host:5432/db` |
+| `HIVEIT_CLICKHOUSE_URL` | required | HTTP interface, e.g. `http://clickhouse:8123` |
+| `HIVEIT_CLICKHOUSE_USER` / `_PASSWORD` / `_DATABASE` | `default` / empty / `hiveit` | The database is created if missing. |
+| `HIVEIT_HOST` / `HIVEIT_PORT` | `0.0.0.0` / `3000` | |
+| `HIVEIT_LOG_LEVEL` / `HIVEIT_LOG_PRETTY` | `info` / `false` | Pretty logs need the dev dependencies. |
+| `HIVEIT_TRUST_PROXY` | `false` | Set `true` behind a reverse proxy so client IPs are right. |
+| `HIVEIT_INGEST_MAX_EVENTS_PER_REQUEST` | `500` | |
+| `HIVEIT_INGEST_FLUSH_INTERVAL_MS` / `_FLUSH_BATCH_SIZE` | `1000` / `1000` | Buffer flush cadence. |
+| `HIVEIT_INGEST_MAX_BUFFERED_EVENTS` | `100000` | Beyond this, `/e` answers 503. |
+| `HIVEIT_IDENTITY_MIRROR_POLL_MS` / `_OVERLAP_MS` | `5000` / `60000` | How often the person mapping is copied to ClickHouse, and how far back each pass re-reads. |
+| `HIVEIT_RATE_LIMIT_MAX` / `_WINDOW_MS` | `3000` / `60000` | Per key (or IP without a key). |
+| `HIVEIT_DASHBOARD_DIR` | set in the image | Static export to serve. Unset it to run the API alone. |
+| `HIVEIT_CORS_ORIGINS` | none | Comma-separated browser origins allowed to call the API directly. Only needed when the dashboard is hosted elsewhere. |
+| `HIVEIT_API_KEY_CACHE_TTL_MS` | `60000` | Key lookups are cached; revocation invalidates immediately in-process. |
+
+## Generating an admin token
+
+```sh
+openssl rand -hex 32
+```
