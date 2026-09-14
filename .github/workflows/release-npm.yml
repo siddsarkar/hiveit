@@ -7,11 +7,12 @@ name: Release npm packages
 # request is merged there are no pending changesets left, so the same
 # workflow builds and publishes to npm with provenance, and tags the release.
 #
-# Secrets: NPM_TOKEN, a granular automation token with publish rights on the
-# @hiveit scope. Once every package exists on npm, switch each one to trusted
-# publishing (npmjs.com -> package -> Settings -> Trusted publisher, pointing
-# at this workflow file) and delete the token: provenance then comes from the
-# OIDC identity alone.
+# Authentication: npm trusted publishing. Each package on npmjs.com names this
+# repository and this workflow file as its trusted publisher, so pnpm exchanges
+# the job's OIDC token (permissions: id-token: write) for a short-lived publish
+# token. No npm secret is stored in the repository. A new package must be
+# published once with a token before it can have a trusted publisher; add
+# NODE_AUTH_TOKEN back to the changesets step for that one run.
 #
 # Provenance: npm only accepts a provenance attestation from a public source
 # repository (it rejects the publish with 422 otherwise), so `pnpm
@@ -71,9 +72,6 @@ jobs:
           commit-message: "chore(release): version packages"
           pr-title: "chore(release): version packages"
           create-github-releases: true
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       - name: Summary
         if: steps.changesets.outputs.published == 'true'
