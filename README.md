@@ -359,7 +359,8 @@ set `HIVEIT_CORS_ORIGINS=http://localhost:3001` on the API and
 Releasing: tag `vX.Y.Z` on `main` to publish the image; add a changeset (`pnpm changeset`)
 with any SDK change and merge the "version packages" pull request to publish to npm. The
 docs site's "Releasing" page (`apps/docs/src/content/docs/project/releasing.mdx`) has the
-details.
+details. Every push to `main` releases, so the path from a branch to `main` has its own
+checklist: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Stack: pnpm workspaces + Turborepo, TypeScript 7 (native), Fastify 5, Zod 4, Postgres 18,
 ClickHouse 26.8, Next.js 16 + React 19 + Tailwind 4 for the dashboard, Vitest 5, Playwright,
