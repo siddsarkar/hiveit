@@ -35,6 +35,14 @@ export class AppError extends Error {
   }
 }
 
+/** The request is malformed in a way schema validation does not cover (e.g. a header). */
+export class BadRequestError extends AppError {
+  constructor(message: string) {
+    super("bad_request", 400, message);
+    this.name = "BadRequestError";
+  }
+}
+
 export class AuthenticationError extends AppError {
   constructor(message = "Authentication required") {
     super("unauthorized", 401, message);

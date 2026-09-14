@@ -4,8 +4,8 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { apiRequest } from "../../api/client.ts";
 import type { Report } from "../../api/types.ts";
-import { useReadKey } from "../../auth/SessionProvider.tsx";
 import type { ReportKind, ReportSpecByKind } from "../../lib/specs.ts";
+import { useScope } from "../../projects/ProjectProvider.tsx";
 
 /**
  * Query builders can be opened on a saved report (`?report=<id>`). The spec
@@ -20,18 +20,18 @@ export function useReportSeed<K extends ReportKind>(
   readonly reportName: string | null;
   readonly error: Error | null;
 } {
-  const readKey = useReadKey();
+  const scope = useScope();
   const reportId = useSearchParams().get("report");
   const [reportName, setReportName] = useState<string | null>(null);
   const [error, setError] = useState<Error | null>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the seed runs once per report; `apply` is a fresh closure every render
   useEffect(() => {
-    if (readKey === null || reportId === null) {
+    if (scope === null || reportId === null) {
       return;
     }
     let cancelled = false;
-    apiRequest<Report>(readKey, `/api/v1/reports/${reportId}`)
+    apiRequest<Report>(scope, `/api/v1/reports/${reportId}`)
       .then((report) => {
         if (cancelled || report.kind !== kind) {
           return;
@@ -47,7 +47,7 @@ export function useReportSeed<K extends ReportKind>(
     return () => {
       cancelled = true;
     };
-  }, [readKey, reportId, kind]);
+  }, [scope, reportId, kind]);
 
   return { reportId, reportName, error };
 }

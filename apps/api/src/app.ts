@@ -18,7 +18,12 @@ import { insightsRoutes } from "./modules/query/insights/routes.ts";
 import { retentionRoutes } from "./modules/query/retention/routes.ts";
 import { reportRoutes } from "./modules/reports/routes.ts";
 import type { Logger } from "./observability/logger.ts";
-import { requireAdminToken, requireApiKey } from "./plugins/auth.ts";
+import {
+  PROJECT_HEADER,
+  requireAdminToken,
+  requireApiKey,
+  requireProjectRead,
+} from "./plugins/auth.ts";
 import {
   DASHBOARD_CSP_DIRECTIVES,
   registerDashboard,
@@ -71,7 +76,7 @@ export async function buildApp({ config, deps, logger }: AppOptions) {
     await base.register(fastifyCors, {
       origin: [...config.cors.origins],
       methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-      allowedHeaders: ["authorization", "content-type"],
+      allowedHeaders: ["authorization", "content-type", PROJECT_HEADER],
       maxAge: 600,
     });
   }
@@ -79,7 +84,12 @@ export async function buildApp({ config, deps, logger }: AppOptions) {
 
   const app = base.withTypeProvider<ZodTypeProvider>();
   const rateLimit = { max: config.rateLimit.max, timeWindow: config.rateLimit.windowMs };
-  const requireReadKey = requireApiKey(deps.authenticator, "read");
+  // Query routes take a read key, or the admin token naming a project (the dashboard).
+  const requireReadKey = requireProjectRead({
+    authenticator: deps.authenticator,
+    adminToken: config.admin.token,
+    projects: deps.projectService,
+  });
 
   await app.register(healthRoutes({ readiness: deps.readiness }));
   await app.register(

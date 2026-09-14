@@ -1,9 +1,16 @@
 import { randomUUID } from "node:crypto";
+import type { FastifyReply, FastifyRequest } from "fastify";
 import { describe, expect, it, vi } from "vitest";
+import {
+  AuthenticationError,
+  AuthorizationError,
+  BadRequestError,
+  NotFoundError,
+} from "../errors.ts";
 import { generateApiKey } from "../modules/projects/api-keys.ts";
 import type { ProjectRepository } from "../modules/projects/repository.ts";
-import type { ApiKey } from "../modules/projects/types.ts";
-import { createApiKeyAuthenticator } from "./auth.ts";
+import type { ApiKey, Project } from "../modules/projects/types.ts";
+import { createApiKeyAuthenticator, PROJECT_HEADER, requireProjectRead } from "./auth.ts";
 
 function repositoryWith(keys: ReadonlyMap<string, ApiKey>) {
   const findActiveApiKeyByHash = vi.fn(async (hash: string) => keys.get(hash) ?? null);
@@ -112,5 +119,100 @@ describe("createApiKeyAuthenticator", () => {
     );
     const authenticator = createApiKeyAuthenticator(repository, { ttlMs: 1000 });
     expect((await authenticator.authenticate(key.secret))?.kind).toBe("read");
+  });
+});
+
+describe("requireProjectRead", () => {
+  const adminToken = "a".repeat(40);
+  const project: Project = { id: randomUUID(), name: "Acme", createdAt: new Date() };
+
+  function hookWith(keys: ReadonlyMap<string, ApiKey>) {
+    const { repository } = repositoryWith(keys);
+    const requireProject = vi.fn(async (id: string) => {
+      if (id !== project.id) {
+        throw new NotFoundError("Project not found");
+      }
+      return project;
+    });
+    const hook = requireProjectRead({
+      authenticator: createApiKeyAuthenticator(repository, { ttlMs: 1000 }),
+      adminToken,
+      projects: { requireProject },
+    });
+    return { hook, requireProject };
+  }
+
+  async function run(
+    hook: ReturnType<typeof requireProjectRead>,
+    headers: Record<string, string | string[]>,
+  ) {
+    const request = { headers, auth: null } as unknown as FastifyRequest;
+    await hook.call({} as never, request, {} as FastifyReply);
+    return request.auth;
+  }
+
+  it("scopes a read key to its own project, ignoring any project header", async () => {
+    const key = storedKey("read");
+    const { hook, requireProject } = hookWith(new Map([[key.hash, key.record]]));
+    const auth = await run(hook, {
+      authorization: `Bearer ${key.secret}`,
+      [PROJECT_HEADER]: project.id,
+    });
+    expect(auth).toEqual({
+      projectId: key.record.projectId,
+      apiKeyId: key.record.id,
+      kind: "read",
+    });
+    expect(requireProject).not.toHaveBeenCalled();
+  });
+
+  it("refuses a write key and an unknown key exactly as the key hook does", async () => {
+    const write = storedKey("write");
+    const { hook } = hookWith(new Map([[write.hash, write.record]]));
+    await expect(run(hook, { authorization: `Bearer ${write.secret}` })).rejects.toBeInstanceOf(
+      AuthorizationError,
+    );
+    await expect(
+      run(hook, { authorization: `Bearer ${generateApiKey("read").secret}` }),
+    ).rejects.toBeInstanceOf(AuthenticationError);
+    await expect(run(hook, {})).rejects.toBeInstanceOf(AuthenticationError);
+    await expect(run(hook, { authorization: "Bearer not-a-token" })).rejects.toBeInstanceOf(
+      AuthenticationError,
+    );
+  });
+
+  it("lets the admin token read the project named in the header", async () => {
+    const { hook, requireProject } = hookWith(new Map());
+    const auth = await run(hook, {
+      authorization: `Bearer ${adminToken}`,
+      [PROJECT_HEADER]: project.id,
+    });
+    expect(auth).toEqual({ projectId: project.id, apiKeyId: null, kind: "read" });
+    expect(requireProject).toHaveBeenCalledWith(project.id);
+  });
+
+  it("requires a well-formed project id with the admin token", async () => {
+    const { hook, requireProject } = hookWith(new Map());
+    await expect(run(hook, { authorization: `Bearer ${adminToken}` })).rejects.toBeInstanceOf(
+      BadRequestError,
+    );
+    await expect(
+      run(hook, { authorization: `Bearer ${adminToken}`, [PROJECT_HEADER]: "acme" }),
+    ).rejects.toBeInstanceOf(BadRequestError);
+    expect(requireProject).not.toHaveBeenCalled();
+  });
+
+  it("reports an unknown project as not found", async () => {
+    const { hook } = hookWith(new Map());
+    await expect(
+      run(hook, { authorization: `Bearer ${adminToken}`, [PROJECT_HEADER]: randomUUID() }),
+    ).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("does not accept a near miss of the admin token", async () => {
+    const { hook } = hookWith(new Map());
+    await expect(
+      run(hook, { authorization: `Bearer ${adminToken}b`, [PROJECT_HEADER]: project.id }),
+    ).rejects.toBeInstanceOf(AuthenticationError);
   });
 });

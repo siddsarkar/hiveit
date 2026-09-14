@@ -2,20 +2,20 @@
 
 import Link from "next/link";
 import { useDeleteReport, useReports } from "../../api/queries.ts";
-import { useReadKey } from "../../auth/SessionProvider.tsx";
 import { PageHeader } from "../../components/shell/AppShell.tsx";
 import { Badge, Button, Card, EmptyState, ErrorState } from "../../components/ui/primitives.tsx";
 import { formatRelative } from "../../lib/dates.ts";
 import { REPORT_KIND_LABELS, REPORT_KIND_PATHS } from "../../lib/specs.ts";
+import { useScope } from "../../projects/ProjectProvider.tsx";
 
 export default function ReportsPage() {
-  const readKey = useReadKey();
-  const reports = useReports(readKey);
-  const remove = useDeleteReport(readKey);
+  const scope = useScope();
+  const reports = useReports(scope);
+  const remove = useDeleteReport(scope);
 
   return (
     <>
-      <PageHeader title="Reports" description="Saved queries, shared by everyone with this key" />
+      <PageHeader title="Reports" description="Saved queries for this project" />
 
       <div className="p-6">
         <Card>

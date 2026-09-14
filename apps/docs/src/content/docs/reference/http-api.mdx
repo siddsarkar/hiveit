@@ -9,7 +9,10 @@ All bodies are JSON. Keys go in `Authorization: Bearer <key>`.
 
 - **Write keys** (`hvw_...`) ingest only. They are public and may ship in a browser bundle.
 - **Read keys** (`hvr_...`) query only. They are secrets.
-- **The admin token** guards operator endpoints. It is a secret.
+- **The admin token** guards operator endpoints. It is a secret. It may also call any
+  "read key" endpoint on behalf of one project by adding `X-Hiveit-Project: <project id>`;
+  that is how the dashboard reads the project you have open. Without the header the call is
+  a `400`; an unknown project is a `404`. `/e` never accepts the admin token.
 
 ## Endpoints
 

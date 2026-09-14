@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import {
   createContext,
   type ReactNode,
@@ -9,41 +10,42 @@ import {
   useMemo,
   useState,
 } from "react";
-import { clearReadKey, loadReadKey, saveReadKey } from "./session.ts";
+import { clearAdminToken, clearProjectId, loadAdminToken, saveAdminToken } from "./session.ts";
 
 interface SessionValue {
-  /** null until the key is read from storage on mount; then the key, or "" for signed out. */
-  readonly readKey: string | null;
-  readonly connect: (key: string) => void;
-  readonly disconnect: () => void;
+  /** null until storage is read on mount; then the admin token, or "" for signed out. */
+  readonly token: string | null;
+  readonly signIn: (token: string) => void;
+  readonly signOut: () => void;
 }
 
 const SessionContext = createContext<SessionValue | null>(null);
 
 export function SessionProvider({ children }: { readonly children: ReactNode }) {
+  const queryClient = useQueryClient();
   // Starts null on both server and client so the first paint matches the HTML,
   // then resolves from storage in an effect.
-  const [readKey, setReadKey] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(null);
 
   useEffect(() => {
-    setReadKey(loadReadKey() ?? "");
+    setToken(loadAdminToken() ?? "");
   }, []);
 
-  const connect = useCallback((key: string) => {
-    const trimmed = key.trim();
-    saveReadKey(trimmed);
-    setReadKey(trimmed);
+  const signIn = useCallback((value: string) => {
+    const trimmed = value.trim();
+    saveAdminToken(trimmed);
+    setToken(trimmed);
   }, []);
 
-  const disconnect = useCallback(() => {
-    clearReadKey();
-    setReadKey("");
-  }, []);
+  const signOut = useCallback(() => {
+    clearAdminToken();
+    clearProjectId();
+    // Nothing fetched under this token may outlive it.
+    queryClient.clear();
+    setToken("");
+  }, [queryClient]);
 
-  const value = useMemo<SessionValue>(
-    () => ({ readKey, connect, disconnect }),
-    [readKey, connect, disconnect],
-  );
+  const value = useMemo<SessionValue>(() => ({ token, signIn, signOut }), [token, signIn, signOut]);
   return <SessionContext value={value}>{children}</SessionContext>;
 }
 
@@ -55,8 +57,8 @@ export function useSession(): SessionValue {
   return value;
 }
 
-/** For data hooks: the key once connected, or null while loading or signed out. */
-export function useReadKey(): string | null {
-  const { readKey } = useSession();
-  return readKey === null || readKey === "" ? null : readKey;
+/** The admin token once signed in, or null while loading or signed out. */
+export function useAdminToken(): string | null {
+  const { token } = useSession();
+  return token === null || token === "" ? null : token;
 }

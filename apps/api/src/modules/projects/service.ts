@@ -87,7 +87,8 @@ export class ProjectService {
     this.keyCache.invalidate(revoked.keyHash);
   }
 
-  private async requireProject(id: string): Promise<Project> {
+  /** The project, or NotFoundError; also used by the auth layer to scope admin reads. */
+  async requireProject(id: string): Promise<Project> {
     const project = await this.repository.findProject(id);
     if (project === null) {
       throw new NotFoundError("Project not found");

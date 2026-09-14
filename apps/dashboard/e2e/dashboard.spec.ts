@@ -3,15 +3,19 @@ import { expect, type Page, test } from "@playwright/test";
 
 /**
  * The golden path, against a real stack: create a project, post events
- * through the Express SDK's proxy route, then read them back in the
- * dashboard as a trend, a funnel and a retention grid.
+ * through the Express SDK's proxy route, then sign in to the dashboard with
+ * the admin token, open that project from the sidebar and read the events
+ * back as a trend, a funnel and a retention grid.
  *
  * Requires `docker compose up` and HIVEIT_ADMIN_TOKEN. Nothing is mocked.
+ * The first-run setup screen (no projects at all) cannot be exercised here:
+ * this stack keeps every project earlier runs created.
  */
 
 const ADMIN_TOKEN = process.env.HIVEIT_ADMIN_TOKEN ?? "";
 
 interface Project {
+  readonly name: string;
   readonly writeKey: string;
   readonly readKey: string;
 }
@@ -23,11 +27,11 @@ const PURCHASE = `e2e_purchase_${RUN}`;
 
 test.skip(ADMIN_TOKEN === "", "HIVEIT_ADMIN_TOKEN is required for end-to-end tests");
 
-async function createProject(baseURL: string): Promise<Project> {
+async function createProject(baseURL: string, name = `e2e ${RUN}`): Promise<Project> {
   const response = await fetch(`${baseURL}/api/v1/admin/projects`, {
     method: "POST",
     headers: { authorization: `Bearer ${ADMIN_TOKEN}`, "content-type": "application/json" },
-    body: JSON.stringify({ name: `e2e ${RUN}` }),
+    body: JSON.stringify({ name }),
   });
   if (!response.ok) {
     throw new Error(`Could not create the project: ${response.status} ${await response.text()}`);
@@ -42,7 +46,7 @@ async function createProject(baseURL: string): Promise<Project> {
     }
     return key.secret;
   };
-  return { writeKey: secretOf("write"), readKey: secretOf("read") };
+  return { name, writeKey: secretOf("write"), readKey: secretOf("read") };
 }
 
 /**
@@ -111,11 +115,25 @@ async function waitForEvents(baseURL: string, project: Project): Promise<void> {
   throw new Error("events never became queryable");
 }
 
-async function connect(page: Page, readKey: string): Promise<void> {
+async function signIn(page: Page): Promise<void> {
   await page.goto("/");
-  await page.getByLabel("Read key").fill(readKey);
-  await page.getByRole("button", { name: "Connect" }).click();
+  await page.getByLabel("Admin token").fill(ADMIN_TOKEN);
+  await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+}
+
+function switcher(page: Page) {
+  return page.getByRole("button", { name: "Switch project" });
+}
+
+/** A fresh browser context lands on the first project; pick ours from the sidebar. */
+async function openProject(page: Page, project: Project): Promise<void> {
+  await signIn(page);
+  if (!((await switcher(page).textContent()) ?? "").includes(project.name)) {
+    await switcher(page).click();
+    await page.getByRole("option", { name: project.name, exact: true }).click();
+  }
+  await expect(switcher(page)).toContainText(project.name);
 }
 
 /** The pickers default to the last 30 days; the fixture is minutes old, so that covers it. */
@@ -129,20 +147,64 @@ test.describe("dashboard golden path", () => {
     await waitForEvents(url, project);
   });
 
-  test("rejects a write key and accepts a read key", async ({ page }) => {
+  test("rejects a project key and a wrong token, accepts the admin token", async ({ page }) => {
     await page.goto("/");
-    await page.getByLabel("Read key").fill(project.writeKey);
-    await page.getByRole("button", { name: "Connect" }).click();
-    await expect(page.getByText("That is a write key")).toBeVisible();
+    await page.getByLabel("Admin token").fill(project.readKey);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.getByText("That is a project API key")).toBeVisible();
 
-    await connect(page, project.readKey);
-    // The key persists: a reload lands straight on the dashboard.
+    await page.getByLabel("Admin token").fill(`${ADMIN_TOKEN}x`);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.getByText("The API rejected that token")).toBeVisible();
+
+    await openProject(page, project);
+    // The token and the chosen project persist: a reload lands straight on it.
     await page.reload();
     await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+    await expect(switcher(page)).toContainText(project.name);
+  });
+
+  test("switches between projects from the sidebar", async ({ page, baseURL }) => {
+    const empty = await createProject(baseURL ?? "http://localhost:3000", `e2e empty ${RUN}`);
+    await openProject(page, project);
+    await expect(page.getByRole("link", { name: VIEW })).toBeVisible();
+
+    await switcher(page).click();
+    await page.getByRole("option", { name: empty.name, exact: true }).click();
+    await expect(switcher(page)).toContainText(empty.name);
+    // The other project's numbers never bleed through.
+    await expect(page.getByText("No events yet")).toBeVisible();
+    await expect(page.getByRole("link", { name: VIEW })).toHaveCount(0);
+
+    await page.reload();
+    await expect(switcher(page)).toContainText(empty.name);
+  });
+
+  test("creates a project from the sidebar and reveals its keys once", async ({ page }) => {
+    await openProject(page, project);
+    await switcher(page).click();
+    await page.getByRole("link", { name: "New project" }).click();
+    await expect(page.getByRole("heading", { name: "New project" })).toBeVisible();
+
+    const name = `e2e created ${RUN}`;
+    await page.getByLabel("Project name").fill(name);
+    await page.getByRole("button", { name: "Create project" }).click();
+    await expect(page.getByRole("heading", { name: `${name} is ready` })).toBeVisible();
+    await expect(page.locator("code[data-key-kind=write]")).toHaveText(/^hvw_/);
+    await expect(page.locator("code[data-key-kind=read]")).toHaveText(/^hvr_/);
+
+    await page.getByRole("button", { name: "Open project" }).click();
+    await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+    await expect(switcher(page)).toContainText(name);
+    await switcher(page).click();
+    await expect(page.getByRole("option", { name, exact: true })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
   });
 
   test("overview shows the seeded events", async ({ page }) => {
-    await connect(page, project.readKey);
+    await openProject(page, project);
     await expect(page.getByRole("link", { name: VIEW })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Event volume" })).toBeVisible();
   });
@@ -150,7 +212,7 @@ test.describe("dashboard golden path", () => {
   test("explorer lists raw events and resolves the person behind an anonymous id", async ({
     page,
   }) => {
-    await connect(page, project.readKey);
+    await openProject(page, project);
     await page.getByRole("link", { name: "Events" }).click();
     await page.getByLabel("Filter by event name").fill(VIEW);
     await expect(page.getByRole("cell", { name: VIEW }).first()).toBeVisible();
@@ -161,7 +223,7 @@ test.describe("dashboard golden path", () => {
   });
 
   test("trend plots an event and its table view carries the same totals", async ({ page }) => {
-    await connect(page, project.readKey);
+    await openProject(page, project);
     await page.getByRole("link", { name: "Trends" }).click();
     await page.getByLabel("Event 1", { exact: true }).fill(VIEW);
 
@@ -173,7 +235,7 @@ test.describe("dashboard golden path", () => {
   });
 
   test("funnel counts users converting in order", async ({ page }) => {
-    await connect(page, project.readKey);
+    await openProject(page, project);
     await page.getByRole("link", { name: "Funnels" }).click();
     await page.getByLabel("Step 1 event").fill(VIEW);
     await page.getByLabel("Step 2 event").fill(SIGNUP);
@@ -189,7 +251,7 @@ test.describe("dashboard golden path", () => {
   });
 
   test("retention builds a cohort grid", async ({ page }) => {
-    await connect(page, project.readKey);
+    await openProject(page, project);
     await page.getByRole("link", { name: "Retention" }).click();
     await page.getByLabel("Start event").fill(VIEW);
     await expect(page.getByRole("columnheader", { name: "Day 0" })).toBeVisible();
@@ -197,7 +259,7 @@ test.describe("dashboard golden path", () => {
   });
 
   test("saves a report and reopens it", async ({ page }) => {
-    await connect(page, project.readKey);
+    await openProject(page, project);
     await page.getByRole("link", { name: "Trends" }).click();
     await page.getByLabel("Event 1", { exact: true }).fill(SIGNUP);
 
@@ -211,7 +273,7 @@ test.describe("dashboard golden path", () => {
   });
 
   test("theme choice survives a reload", async ({ page }) => {
-    await connect(page, project.readKey);
+    await openProject(page, project);
     await page.getByRole("group", { name: "Color theme" }).getByText("Dark").click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await page.reload();
@@ -219,7 +281,7 @@ test.describe("dashboard golden path", () => {
   });
 
   test("an unknown page returns the dashboard's own 404", async ({ page }) => {
-    await connect(page, project.readKey);
+    await openProject(page, project);
     const response = await page.goto("/nope/");
     expect(response?.status()).toBe(404);
     await expect(page.getByText("Page not found")).toBeVisible();
