@@ -22,7 +22,8 @@
     "gate:blast-radius": "node tooling/gate/src/cli.ts blast-radius",
     "changeset": "changeset",
     "release:check": "node scripts/sync-sdk-versions.mjs --check && pnpm --filter \"./packages/*\" exec pnpm pack --pack-destination ../../.packs",
-    "release": "pnpm --filter \"./packages/*\" build && pnpm publish -r --filter \"./packages/*\" --access public --provenance --no-git-checks && changeset tag",
+    "release": "pnpm --filter \"./packages/*\" build && pnpm publish -r --filter \"./packages/*\" --access public --no-git-checks && changeset tag",
+    "release:provenance": "pnpm --filter \"./packages/*\" build && pnpm publish -r --filter \"./packages/*\" --access public --provenance --no-git-checks && changeset tag",
     "version-packages": "changeset version && node scripts/sync-sdk-versions.mjs && pnpm install --lockfile-only && biome format --write packages"
   },
   "devDependencies": {
