@@ -1,0 +1,26 @@
+{
+  "name": "@hiveit/example-with-nextjs",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Example: hiveit in a Next.js App Router app. The proxy route, the provider with pageviews and autocapture, and a server action that tracks from the server.",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port 3002",
+    "build": "next build",
+    "start": "next start --port 3002",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hiveit/next": "workspace:^",
+    "next": "^16.3.4",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8"
+  },
+  "devDependencies": {
+    "@hiveit/tsconfig": "workspace:*",
+    "@types/node": "^24.13.0",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.7",
+    "typescript": "~7.0.2"
+  }
+}

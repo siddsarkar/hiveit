@@ -16,6 +16,10 @@ analytics.identify("user-42", { plan: "pro" }); // merges the anonymous history,
 analytics.reset(); // log out: a fresh anonymous id
 ```
 
+`hiveit()` attaches to the page as soon as it is called. When creation and wiring have to be
+separate steps (a React render followed by an effect), pass `start: false` and call
+`analytics.start()` yourself; `analytics.stop()` detaches again and leaves the client usable.
+
 Or without a bundler:
 
 ```html

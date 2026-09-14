@@ -238,6 +238,37 @@ importers:
         specifier: ^5.8.3
         version: 5.9.3
 
+  examples/with-nextjs:
+    dependencies:
+      '@hiveit/next':
+        specifier: workspace:^
+        version: link:../../packages/next
+      next:
+        specifier: ^16.3.4
+        version: 16.3.4(@opentelemetry/api@1.9.1)(@playwright/test@1.63.0)(@types/node@24.13.3)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      react:
+        specifier: ^19.2.8
+        version: 19.2.8
+      react-dom:
+        specifier: ^19.2.8
+        version: 19.2.8(react@19.2.8)
+    devDependencies:
+      '@hiveit/tsconfig':
+        specifier: workspace:*
+        version: link:../../tooling/tsconfig
+      '@types/node':
+        specifier: ^24.13.0
+        version: 24.13.3
+      '@types/react':
+        specifier: ^19.2.18
+        version: 19.2.18
+      '@types/react-dom':
+        specifier: ^19.2.7
+        version: 19.2.7(@types/react@19.2.18)
+      typescript:
+        specifier: ~7.0.2
+        version: 7.0.2
+
   packages/browser:
     dependencies:
       '@hiveit/core':

@@ -26,6 +26,12 @@ export interface BrowserOptions extends Omit<ClientOptions, "storage" | "endpoin
   readonly storageKeyPrefix?: string;
   /** Defaults to `globalThis.window`; pass a stub for tests, or omit on a server. */
   readonly scope?: Scope | null;
+  /**
+   * Attach to the page right away. Default true. Pass false when creation and
+   * wiring must be separate steps, as in a React render followed by an effect,
+   * and call `start()` yourself.
+   */
+  readonly start?: boolean;
   /** Adapters built on this package identify themselves here; defaults to `@hiveit/browser`. */
   readonly sdk?: ClientOptions["sdk"];
 }
@@ -43,6 +49,14 @@ export interface BrowserAnalytics {
   /** Forgets the user (log out): a fresh anonymous id from here on. */
   reset(): void;
   flush(): Promise<void>;
+  /**
+   * Attaches the page listeners: autocapture, flush on leave and, with
+   * `pageviews` on, navigation tracking plus one `$pageview` for the current
+   * page the first time. Called for you unless `start: false`. Idempotent.
+   */
+  start(): void;
+  /** Detaches the page listeners. The client stays usable and `start()` may follow. */
+  stop(): void;
   /** Stops listeners, delivers what is queued, and refuses new events. */
   shutdown(): Promise<void>;
 }
@@ -87,8 +101,10 @@ export function hiveit(options: BrowserOptions): BrowserAnalytics {
   const user: UserClient = client.user({ store: storage });
 
   const context = (): Properties => collectContext(scope ?? undefined);
-  let stopNavigation = (): void => {};
-  let detachListeners = (): void => {};
+  let stopNavigation: (() => void) | null = null;
+  let detachListeners: (() => void) | null = null;
+  let started = false;
+  let loadPageviewSent = false;
   let closed = false;
 
   const analytics: BrowserAnalytics = {
@@ -121,26 +137,47 @@ export function hiveit(options: BrowserOptions): BrowserAnalytics {
       user.reset();
     },
     flush: () => client.flush(),
+    start() {
+      if (started || closed || scope === null) {
+        return;
+      }
+      started = true;
+      detachListeners = attachListeners(scope, analytics, client, options, () => {
+        unloading = true;
+      });
+      if (options.pageviews ?? true) {
+        // A restart is not a new page load: React effects run start/stop/start
+        // in development, and that must not count the page twice.
+        if (!loadPageviewSent) {
+          loadPageviewSent = true;
+          analytics.page();
+        }
+        stopNavigation = watchNavigation(scope, () => analytics.page());
+      }
+    },
+    stop() {
+      if (!started) {
+        return;
+      }
+      started = false;
+      stopNavigation?.();
+      detachListeners?.();
+      stopNavigation = null;
+      detachListeners = null;
+    },
     async shutdown() {
       if (closed) {
         return;
       }
+      analytics.stop();
       closed = true;
-      stopNavigation();
-      detachListeners();
       unloading = true;
       await client.shutdown();
     },
   };
 
-  if (scope !== null) {
-    detachListeners = attachListeners(scope, analytics, client, options, () => {
-      unloading = true;
-    });
-    if (options.pageviews ?? true) {
-      analytics.page();
-      stopNavigation = watchNavigation(scope, () => analytics.page());
-    }
+  if (options.start ?? true) {
+    analytics.start();
   }
 
   return analytics;

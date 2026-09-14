@@ -114,8 +114,29 @@ describe("createHiveitRoute", () => {
     expect((await response.json()).error.code).toBe("upstream_unavailable");
   });
 
-  it("validates its options", () => {
-    expect(() => createHiveitRoute({ target: "", apiKey: "k" })).toThrow(TypeError);
-    expect(() => createHiveitRoute({ target: "http://x", apiKey: "" })).toThrow(TypeError);
+  it("accepts missing options at build time and answers 500 on the first request", async () => {
+    // `next build` evaluates the route module without the deployment's
+    // environment, so construction must not throw.
+    const upstream = stubFetch(new Response(null, { status: 202 }));
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      for (const options of [
+        { target: "", apiKey: "k" },
+        { target: undefined, apiKey: "k" },
+        { target: "http://x", apiKey: "" },
+        { target: "http://x", apiKey: undefined },
+      ]) {
+        const route = createHiveitRoute({ ...options, fetch: upstream });
+        const response = await route.POST(post(batch));
+        expect(response.status).toBe(500);
+        expect((await response.json()).error.code).toBe("not_configured");
+        // Reported once per route, not once per event batch.
+        await route.POST(post(batch));
+      }
+      expect(upstream).not.toHaveBeenCalled();
+      expect(error).toHaveBeenCalledTimes(4);
+    } finally {
+      error.mockRestore();
+    }
   });
 });

@@ -248,6 +248,55 @@ describe("hiveit()", () => {
     await expect(analytics.shutdown()).resolves.toBeUndefined();
   });
 
+  it("with start: false, attaches nothing until start(), which is idempotent", async () => {
+    const { analytics, transport, win } = setup({ autocapture: true, start: false });
+    expect(win.listenerCount("click")).toBe(0);
+    expect(win.listenerCount("pagehide")).toBe(0);
+    await analytics.flush();
+    expect(transport.events()).toEqual([]);
+    // Ids and tracking work before the page wiring: a React render may need them.
+    expect(analytics.distinctId.length).toBeGreaterThan(0);
+
+    analytics.start();
+    analytics.start();
+    expect(win.listenerCount("click")).toBe(1);
+    expect(win.listenerCount("pagehide")).toBe(1);
+    await analytics.flush();
+    expect(transport.events().map((event) => event.event)).toEqual([PAGEVIEW_EVENT]);
+    await analytics.shutdown();
+  });
+
+  it("stop() detaches but keeps the client usable, and a restart is not a new load", async () => {
+    const { analytics, transport, win } = setup({ autocapture: true });
+    const click = { target: { tagName: "BUTTON", textContent: "Buy", parentElement: null } };
+    const pushStateWhileActive = win.history.pushState;
+
+    analytics.stop();
+    analytics.stop();
+    expect(win.listenerCount("click")).toBe(0);
+    expect(win.listenerCount("pagehide")).toBe(0);
+    expect(win.history.pushState).not.toBe(pushStateWhileActive);
+    win.fire("click", click);
+    analytics.track("still_tracked");
+
+    analytics.start();
+    expect(win.listenerCount("click")).toBe(1);
+    win.fire("click", click);
+    win.history.pushState({}, "", "/checkout");
+    await analytics.flush();
+    expect(transport.events().map((event) => event.event)).toEqual([
+      PAGEVIEW_EVENT,
+      "still_tracked",
+      AUTOCAPTURE_CLICK_EVENT,
+      PAGEVIEW_EVENT,
+    ]);
+    expect(transport.events()[3]?.properties).toMatchObject({ $pathname: "/checkout" });
+
+    await analytics.shutdown();
+    analytics.start();
+    expect(win.listenerCount("click")).toBe(0);
+  });
+
   it("runs without a window: no listeners, no storage, no crash", async () => {
     const transport = new RecordingTransport();
     const analytics = hiveit({

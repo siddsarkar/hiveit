@@ -46,9 +46,12 @@ Everything in the [core options](/sdks/core#options) except `storage`, plus:
 | `persistQueue` | `true` | Keeps unsent events in `localStorage` so a reload does not lose them. |
 | `storageKeyPrefix` | `""` | Namespaces storage keys when several instances share an origin. |
 | `scope` | `window` | Pass a stub for tests, or omit on a server. |
+| `start` | `true` | Attach to the page right away. Pass `false` and call `start()` yourself when creation and wiring must be separate steps, as in a React render followed by an effect. |
 
-The returned client has `track`, `page`, `identify`, `alias`, `reset`, `flush`, `shutdown`,
-`distinctId`, `anonymousId` and `isIdentified`.
+The returned client has `track`, `page`, `identify`, `alias`, `reset`, `flush`, `start`,
+`stop`, `shutdown`, `distinctId`, `anonymousId` and `isIdentified`. `stop()` detaches the
+page listeners and leaves the client usable; `shutdown()` also delivers what is queued and
+refuses new events.
 
 ## Privacy
 

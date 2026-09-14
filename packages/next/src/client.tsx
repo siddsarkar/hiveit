@@ -2,10 +2,12 @@
 
 import { type BrowserAnalytics, type BrowserOptions, hiveit } from "@hiveit/browser";
 import type { Properties } from "@hiveit/core";
+
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   createContext,
   type ReactNode,
+  Suspense,
   useContext,
   useEffect,
   useMemo,
@@ -20,6 +22,8 @@ export interface HiveitProviderProps extends Omit<BrowserOptions, "pageviews" | 
   readonly children: ReactNode;
 }
 
+export type { Properties };
+
 const AnalyticsContext = createContext<BrowserAnalytics | null>(null);
 
 /**
@@ -29,19 +33,35 @@ const AnalyticsContext = createContext<BrowserAnalytics | null>(null);
  */
 export function HiveitProvider({ children, pageviews = true, ...options }: HiveitProviderProps) {
   // One client for the life of the app; options are read once, like any SDK init.
+  // Created in render but not wired: React may throw a render away (hydration
+  // recovery, Strict Mode), and a discarded client must not leave listeners
+  // behind. The effect below attaches the committed one.
   const [analytics] = useState(() =>
-    hiveit({ ...options, pageviews: false, sdk: { name: "@hiveit/next", version: VERSION } }),
+    hiveit({
+      ...options,
+      pageviews: false,
+      start: false,
+      sdk: { name: "@hiveit/next", version: VERSION },
+    }),
   );
 
   useEffect(() => {
+    analytics.start();
     return () => {
-      void analytics.shutdown();
+      // Not `shutdown()`: Strict Mode runs this cleanup and then the effect
+      // again on the same client, which must still accept events afterwards.
+      analytics.stop();
+      void analytics.flush();
     };
   }, [analytics]);
 
   return (
     <AnalyticsContext value={analytics}>
-      {pageviews && <PageviewTracker analytics={analytics} />}
+      {pageviews && (
+        <Suspense fallback={null}>
+          <PageviewTracker analytics={analytics} />
+        </Suspense>
+      )}
       {children}
     </AnalyticsContext>
   );
@@ -49,7 +69,8 @@ export function HiveitProvider({ children, pageviews = true, ...options }: Hivei
 
 /**
  * Kept separate so the Suspense boundary `useSearchParams` requires wraps only
- * this, never the application tree.
+ * this, never the application tree. Without the boundary, `next build` refuses
+ * to prerender any page under the provider (including the built-in 404).
  */
 function PageviewTracker({ analytics }: { readonly analytics: BrowserAnalytics }) {
   const pathname = usePathname();
