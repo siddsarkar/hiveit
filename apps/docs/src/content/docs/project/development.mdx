@@ -42,6 +42,14 @@ End to end against a running `docker compose up` stack:
 HIVEIT_URL=http://localhost:3000 pnpm --filter @hiveit/dashboard test:e2e
 ```
 
+## Merge it
+
+Every push to `main` publishes the `edge` image and advances the SDK release, so a merge is
+a release decision. The checklist from a branch to `main` (what to run first, which of the
+four pull-request checks must be green, merge commits only, and what to watch afterwards)
+is `CONTRIBUTING.md` in the repository root:
+[github.com/siddsarkar/hiveit/blob/main/CONTRIBUTING.md](https://github.com/siddsarkar/hiveit/blob/main/CONTRIBUTING.md).
+
 ## Writing these docs
 
 This site lives in `apps/docs`. It is an [Astro](https://astro.build) site scaffolded with
