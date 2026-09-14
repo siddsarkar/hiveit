@@ -1,6 +1,6 @@
 {
   "name": "@hiveit/express",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "hiveit analytics for Express: server-side tracking on req.hiveit and a proxy route for browser events.",
   "keywords": [
     "analytics",
