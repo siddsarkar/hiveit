@@ -1,6 +1,6 @@
 {
   "name": "@hiveit/browser",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "hiveit analytics for the browser: anonymous ids, pageviews, optional click autocapture. Also ships a <script> build.",
   "keywords": [
     "analytics",
