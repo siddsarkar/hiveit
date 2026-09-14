@@ -1,11 +1,11 @@
 ---
 title: Releasing
-description: How the image reaches GHCR and the SDKs reach npm, and what a maintainer does for each.
+description: How the image reaches GHCR, the SDKs reach npm and the docs reach Netlify, and what a maintainer does for each.
 sidebar:
   order: 45
 ---
 
-Two things ship from this repository, on two independent cadences.
+Three things ship from this repository, on independent cadences.
 
 ## The service image
 
@@ -61,6 +61,28 @@ They are a fixed group: one version number for all four, bumped together.
 
 The `<script>` build of `@hiveit/browser` needs nothing extra: once a version is on npm it is
 served from jsDelivr at `https://cdn.jsdelivr.net/npm/@hiveit/browser@1/dist/hiveit.iife.js`.
+
+## The docs site
+
+This site is a static Astro build hosted on Netlify, configured by `netlify.toml` at the
+repository root. Netlify is connected to the repository: every push to `main` is a
+production deploy, every pull request gets a deploy preview, and both are built the same
+way. There is no workflow in `.github/` for it.
+
+The build runs from the repository root, where the pnpm lockfile and `.node-version` live,
+with `pnpm --filter @hiveit/docs build`, and publishes `apps/docs/dist`. The site origin
+that drives canonical URLs, OG image URLs, `robots.txt`, the sitemap and `/llms.txt` is
+taken from Netlify's own variables at build time: `URL` for production, which becomes the
+custom domain once one is attached, and `DEPLOY_PRIME_URL` for previews. Previews are
+also served with `X-Robots-Tag: noindex`. Nothing has to be set by hand in the Netlify UI
+beyond connecting the repository.
+
+To reproduce the production build locally:
+
+```sh
+HIVEIT_DOCS_SITE=https://docs.example.com pnpm --filter @hiveit/docs build
+pnpm --filter @hiveit/docs preview      # http://localhost:3002
+```
 
 ### One-time setup
 

@@ -1,0 +1,34 @@
+# Netlify deploy for the docs site (apps/docs), a static Astro build.
+#
+# The build runs from the repository root so Netlify finds pnpm-lock.yaml
+# and .node-version here and installs the whole workspace. Netlify runs the
+# command in bash, so the site origin is taken from the variables it sets on
+# every build: URL is the production address (the custom domain once one is
+# attached), DEPLOY_PRIME_URL the address of a deploy preview or branch
+# deploy. HIVEIT_DOCS_SITE drives canonical URLs, OG image URLs, robots.txt,
+# the sitemap and /llms.txt, so previews point at themselves and production
+# at itself.
+#
+# Nothing else is required in the Netlify UI: base directory empty (root),
+# build command and publish directory come from this file.
+
+[build]
+  command = "HIVEIT_DOCS_SITE=\"$DEPLOY_PRIME_URL\" pnpm --filter @hiveit/docs build"
+  publish = "apps/docs/dist"
+
+[build.environment]
+  TURBO_TELEMETRY_DISABLED = "1"
+
+[context.production]
+  command = "HIVEIT_DOCS_SITE=\"$URL\" pnpm --filter @hiveit/docs build"
+
+# Deploy previews and branch deploys are not the canonical site.
+[[context.deploy-preview.headers]]
+  for = "/*"
+  [context.deploy-preview.headers.values]
+    X-Robots-Tag = "noindex"
+
+[[context.branch-deploy.headers]]
+  for = "/*"
+  [context.branch-deploy.headers.values]
+    X-Robots-Tag = "noindex"
