@@ -1,0 +1,73 @@
+---
+title: Releasing
+description: How the image reaches GHCR and the SDKs reach npm, and what a maintainer does for each.
+sidebar:
+  order: 45
+---
+
+Two things ship from this repository, on two independent cadences.
+
+## The service image
+
+`ghcr.io/siddsarkar/hiveit` is built by `.github/workflows/release-image.yml`.
+
+- Every push to `main` publishes `edge` and `sha-<commit>`.
+- A tag `vX.Y.Z` publishes `X.Y.Z`, `X.Y`, `X` and `latest`.
+
+The workflow builds the image once for the runner, scans it with Trivy for fixable
+`HIGH` and `CRITICAL` findings, and only then pushes the `linux/amd64` and `linux/arm64`
+build, with an SBOM and a build-provenance attestation. Tags are cut from `main`, which CI
+has already verified, so the workflow does not rerun the test suite.
+
+To release the service:
+
+```sh
+git checkout main && git pull
+git tag v1.2.3
+git push origin v1.2.3
+```
+
+The version is the tag; nothing in the tree needs editing. Because migrations are
+expand-only, the only thing to decide is the number: a minor for new endpoints or fields,
+a patch for fixes, a major only for a wire-contract change, which needs its own ticket.
+
+## The SDKs
+
+`@hiveit/core`, `@hiveit/express`, `@hiveit/browser` and `@hiveit/next` are published by
+`.github/workflows/release-npm.yml` using [Changesets](https://github.com/changesets/changesets).
+They are a fixed group: one version number for all four, bumped together.
+
+1. **With your change**, add a changeset and commit it with the code:
+
+   ```sh
+   pnpm changeset
+   ```
+
+   Pick the bump and write the line a user will read in the changelog. Fixes and additions
+   are `patch` and `minor`. A `major` is a wire-contract change and needs a ticket first.
+
+2. **On merge to `main`**, the workflow opens or refreshes a pull request named
+   "chore(release): version packages". It runs `pnpm version-packages`, which bumps the
+   manifests, rewrites each `src/version.ts` to match (the contract tests assert this),
+   writes the changelogs and refreshes the lockfile.
+
+3. **Merging that pull request publishes.** The workflow builds the packages with tsdown,
+   publishes with `pnpm publish -r` (already-published versions are skipped), attaches npm
+   provenance, tags `@hiveit/core@X.Y.Z` and friends, and creates GitHub releases.
+
+The `<script>` build of `@hiveit/browser` needs nothing extra: once a version is on npm it is
+served from jsDelivr at `https://cdn.jsdelivr.net/npm/@hiveit/browser@1/dist/hiveit.iife.js`.
+
+### One-time setup
+
+- `NPM_TOKEN`: a granular automation token with publish rights on the `@hiveit` scope,
+  stored as a repository secret. It is needed for the first publish of each package.
+- After that, switch each package to trusted publishing on npmjs.com (package settings,
+  "Trusted publisher", pointing at `release-npm.yml` in this repository) and delete the
+  token. Provenance then comes from the workflow's OIDC identity alone.
+- GHCR needs nothing: the workflow pushes with the repository's own `GITHUB_TOKEN`. The
+  first push creates a private package; make it public once under the package's settings.
+
+`pnpm release:check` runs locally and in the workflow: it fails if any `src/version.ts` has
+drifted from its manifest, and it packs every SDK into `.packs/` so a broken `publishConfig`
+is caught before publishing. Unpack a tarball to see exactly what a user installs.

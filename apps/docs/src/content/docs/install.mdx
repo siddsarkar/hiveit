@@ -1,0 +1,102 @@
+---
+title: Install and upgrade
+description: Run hiveit from the published image, pin a version, upgrade, back up, and put it behind a proxy.
+sidebar:
+  order: 2
+---
+
+hiveit ships as one container image, `ghcr.io/siddsarkar/hiveit`, built for `linux/amd64`
+and `linux/arm64`. It needs Postgres and ClickHouse next to it, and the compose file below
+provides both.
+
+Requirements: Docker with Compose v2. Nothing is built on your machine and no clone is needed.
+
+## Install
+
+```sh
+mkdir hiveit && cd hiveit
+curl -fsSLO https://raw.githubusercontent.com/siddsarkar/hiveit/main/deploy/compose.yaml
+curl -fsSL  https://raw.githubusercontent.com/siddsarkar/hiveit/main/deploy/.env.example -o .env
+```
+
+Open `.env` and set three values. Generate each with `openssl rand -hex 32`:
+
+- `HIVEIT_ADMIN_TOKEN`: the operator token for `/api/v1/admin/*`, at least 32 characters.
+- `POSTGRES_PASSWORD` and `CLICKHOUSE_PASSWORD`: baked into the database volumes on first
+  start, so choose them before the first `up`.
+
+Then:
+
+```sh
+docker compose up -d
+```
+
+`http://localhost:3000` serves the JSON API and the dashboard from one origin. Migrations run
+on boot. Continue with the [quick start](/quick-start#2-create-a-project) to create a project
+and send the first event.
+
+## Choose a version
+
+| Tag | Meaning |
+| --- | --- |
+| `1` (default) | Follows the newest `1.x` release. Compatible upgrades only. |
+| `1.2` | Follows the newest patch in that minor line. |
+| `1.2.3` | An exact release. Pin this for deployments you upgrade deliberately. |
+| `edge` | The tip of `main`. It passed CI, but it is not a release. |
+| `sha-<commit>` | One exact commit. |
+
+Pin by setting `HIVEIT_IMAGE` in `.env`:
+
+```sh
+HIVEIT_IMAGE=ghcr.io/siddsarkar/hiveit:1.0.0
+```
+
+Every image carries an SBOM and a signed build attestation. Verify one with the GitHub CLI:
+
+```sh
+gh attestation verify oci://ghcr.io/siddsarkar/hiveit:1.0.0 --owner siddsarkar
+```
+
+## Upgrade
+
+```sh
+docker compose pull
+docker compose up -d
+```
+
+Migrations are expand-only: a new image only ever adds to the schema, so it starts cleanly
+against whatever the previous image left behind, and rolling the image back never needs a
+schema rollback. The [operations](/reference/operations) page describes what happens at boot
+and on shutdown.
+
+## Back up
+
+Two named volumes hold everything: `hiveit_postgres-data` (projects, keys, saved reports,
+person identities) and `hiveit_clickhouse-data` (events). Back them up together, with the
+stack stopped or with each database's own tooling:
+
+```sh
+docker compose exec postgres pg_dump -U hiveit hiveit > hiveit-postgres.sql
+docker compose exec clickhouse clickhouse-client --user hiveit --password "$CLICKHOUSE_PASSWORD" \
+  --query "BACKUP DATABASE hiveit TO Disk('backups', 'hiveit.zip')"
+```
+
+## Behind a reverse proxy
+
+Terminate TLS in Caddy, nginx or Traefik, forward to port 3000, and set
+`HIVEIT_TRUST_PROXY=true` in `.env` so rate limits and logs see the client's address rather
+than the proxy's. The browser SDKs never talk to hiveit directly, so the only public URL is
+the dashboard's.
+
+## Run from source instead
+
+Contributors and anyone who wants to build the image themselves use the `docker-compose.yml`
+at the repository root:
+
+```sh
+git clone https://github.com/siddsarkar/hiveit && cd hiveit
+cp .env.example .env    # set HIVEIT_ADMIN_TOKEN
+docker compose up -d --build
+```
+
+The [development](/project/development) page covers running the pieces individually.

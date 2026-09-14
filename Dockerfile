@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 # Builds the hiveit service image from the repo root: `docker build .`
 # The image contains the API and the dashboard's static export, so one
-# container serves both from one origin.
+# container serves both from one origin. Published as ghcr.io/siddsarkar/hiveit
+# by .github/workflows/release-image.yml; deploy/compose.yaml runs it.
 ARG NODE_VERSION=24
 ARG PNPM_VERSION=11.21.0
 
@@ -48,6 +49,9 @@ RUN apk upgrade --no-cache \
  && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 ENV NODE_ENV=production \
     HIVEIT_DASHBOARD_DIR=/app/dashboard
+# Links the GHCR package to the repository; the release workflow adds the version labels.
+LABEL org.opencontainers.image.source="https://github.com/siddsarkar/hiveit" \
+      org.opencontainers.image.licenses="MIT"
 WORKDIR /app
 # pnpm's node_modules use relative symlinks, so copying both trees keeps them valid.
 COPY --from=prod-deps /repo/node_modules ./node_modules

@@ -14,3 +14,8 @@
 **/.env.*
 !**/.env.example
 **/*.log
+
+# Not needed inside the image: the user-facing compose files and pending changesets.
+deploy
+.changeset
+.packs

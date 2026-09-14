@@ -11,7 +11,7 @@ const batch = {
       properties: { $pathname: "/pricing" },
     },
   ],
-  sdk: { name: "@hiveit/next", version: "0.1.0" },
+  sdk: { name: "@hiveit/next", version: "1.0.0" },
 };
 
 function post(body: unknown, headers: Record<string, string> = {}): Request {
