@@ -64,11 +64,15 @@ served from jsDelivr at `https://cdn.jsdelivr.net/npm/@hiveit/browser@1/dist/hiv
 
 ### One-time setup
 
-- `NPM_TOKEN`: a granular automation token with publish rights on the `@hiveit` scope,
-  stored as a repository secret. It is needed for the first publish of each package.
-- After that, switch each package to trusted publishing on npmjs.com (package settings,
-  "Trusted publisher", pointing at `release-npm.yml` in this repository) and delete the
-  token. Provenance then comes from the workflow's OIDC identity alone.
+- npm authentication is trusted publishing: each of the four packages names this
+  repository and `release-npm.yml` as its trusted publisher on npmjs.com (package
+  settings, "Trusted publishing"), and the workflow exchanges its OIDC token for a
+  short-lived publish token. No npm secret is stored in the repository.
+- A new package cannot have a trusted publisher until it exists on npm. For its first
+  publish, create a granular automation token with publish rights on the `@hiveit`
+  scope, store it as the `NPM_TOKEN` secret, add `NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}`
+  to the changesets step's `env` for that one release, then configure the publisher and
+  remove both again.
 - GHCR needs nothing: the workflow pushes with the repository's own `GITHUB_TOKEN`. The
   first push creates a private package; make it public once under the package's settings.
   Package visibility is separate from the repository's, so a private repository can still
