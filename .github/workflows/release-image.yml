@@ -98,8 +98,12 @@ jobs:
           sbom: true
           provenance: mode=max
 
+      # GitHub only stores attestations for public repositories; while this one
+      # is private the step is reported but does not fail the release. The image
+      # itself still carries the SBOM and provenance that buildx attached above.
       - name: Attest build provenance
         uses: actions/attest-build-provenance@v4
+        continue-on-error: true
         with:
           subject-name: ${{ env.IMAGE }}
           subject-digest: ${{ steps.push.outputs.digest }}

@@ -51,7 +51,8 @@ Pin by setting `HIVEIT_IMAGE` in `.env`:
 HIVEIT_IMAGE=ghcr.io/siddsarkar/hiveit:1.0.0
 ```
 
-Every image carries an SBOM and a signed build attestation. Verify one with the GitHub CLI:
+Every image carries an SBOM and buildx provenance. Once the repository is public, GitHub also
+stores a signed build attestation you can verify with the GitHub CLI:
 
 ```sh
 gh attestation verify oci://ghcr.io/siddsarkar/hiveit:1.0.0 --owner siddsarkar
