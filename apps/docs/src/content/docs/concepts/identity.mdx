@@ -1,0 +1,58 @@
+---
+title: Identity
+description: Distinct ids, persons, identify and alias, and the one merge rule that never bends.
+sidebar:
+  order: 10
+---
+
+Events carry a `distinct_id`: an anonymous id the browser generated, or your user id once
+you know it. `identify` links the two so the anonymous history belongs to the user.
+
+```ts
+user.track("page_view"); // sent under the anonymous id
+user.identify("user-42", { plan: "pro" }); // merges the anonymous history into user-42
+client.alias({ distinctId: "user-42", alias: "legacy-7" }); // another id for the same person
+```
+
+## On the wire
+
+These are reserved events:
+
+| Event | Properties |
+| --- | --- |
+| `$identify` | `$anon_distinct_id`, `$set` |
+| `$create_alias` | `$alias` |
+
+They are applied in Postgres before the batch is buffered, so a failed batch can be re-sent
+as is. Every identity command is idempotent.
+
+## The merge rule
+
+An anonymous history can be folded into an identified person, but **two identified persons
+are never merged**. That is how two real people end up as one, and there is no undo.
+
+Such a request is accepted, applied as far as it is safe (properties are still set) and
+logged as refused.
+
+In the SDKs, identifying a different user after the first `identify` switches identity
+without merging. Call `reset()` on log out to start a fresh anonymous id.
+
+## Persons in queries
+
+`unique_users`, funnels and retention all count persons. Every distinct id an event was sent
+under resolves to its person through a mapping the service mirrors from Postgres into
+ClickHouse every `HIVEIT_IDENTITY_MIRROR_POLL_MS` (5 seconds by default). A merge shows up
+in queries within one poll.
+
+Postgres is the source of truth. The mirror resyncs the whole mapping on boot and is
+eventually consistent within one poll interval.
+
+## Looking a person up
+
+```sh
+curl -s "http://localhost:3000/api/v1/persons?distinct_id=user-42" \
+  -H "Authorization: Bearer hvr_..."
+```
+
+The response lists all of the person's ids, their properties and whether they are
+identified.

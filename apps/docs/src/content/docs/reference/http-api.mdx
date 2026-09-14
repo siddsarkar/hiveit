@@ -1,0 +1,58 @@
+---
+title: HTTP API
+description: Every endpoint, its authentication, the error envelope and ingestion semantics.
+sidebar:
+  order: 30
+---
+
+All bodies are JSON. Keys go in `Authorization: Bearer <key>`.
+
+- **Write keys** (`hvw_...`) ingest only. They are public and may ship in a browser bundle.
+- **Read keys** (`hvr_...`) query only. They are secrets.
+- **The admin token** guards operator endpoints. It is a secret.
+
+## Endpoints
+
+| Method | Path | Auth | Purpose |
+| --- | --- | --- | --- |
+| POST | `/e` | write key | Ingest a batch (1..500 events by default). Returns `202 { accepted }`. |
+| POST | `/api/v1/query/insights` | read key | Event counts or unique users over time, with breakdown and filters. |
+| POST | `/api/v1/query/funnels` | read key | Users reaching each step in sequence within a conversion window. |
+| POST | `/api/v1/query/retention` | read key | Cohort grid of users who returned in later periods. |
+| GET | `/api/v1/persons?distinct_id=` | read key | The person behind a distinct id: all its ids, properties, identified flag. |
+| GET | `/api/v1/events?event=&distinct_id=&before=&limit=` | read key | Recent raw events, newest first, with a `next_before` cursor. |
+| GET | `/api/v1/events/names?days=` | read key | Event names seen recently, with counts, for building queries. |
+| GET/POST | `/api/v1/reports` | read key | Saved reports (`kind`: insights, funnel, retention). |
+| GET/PUT/DELETE | `/api/v1/reports/:id` | read key | One saved report. |
+| POST | `/api/v1/admin/projects` | admin token | Create a project with one write and one read key. |
+| GET | `/api/v1/admin/projects` | admin token | List projects. |
+| GET | `/api/v1/admin/projects/:project_id/keys` | admin token | List keys (no secrets). |
+| POST | `/api/v1/admin/projects/:project_id/keys` | admin token | Issue a key (`{ kind, name }`). |
+| DELETE | `/api/v1/admin/keys/:key_id` | admin token | Revoke a key. Takes effect immediately. |
+| GET | `/health` | none | Liveness. |
+| GET | `/ready` | none | Readiness: Postgres and ClickHouse reachable. |
+| GET | `/metrics` | none | Prometheus metrics (`hiveit_*`). Expose only on a private network. |
+
+## Errors
+
+Every error shares one shape:
+
+```json
+{ "error": { "code": "validation_error", "message": "...", "details": [] }, "request_id": "..." }
+```
+
+5xx bodies never carry internals.
+
+## Ingestion semantics
+
+- Events are deduplicated by `event_id` (a client-generated UUID), so retries are safe.
+- `timestamp` defaults to server receive time. Timestamps more than five minutes in the
+  future are replaced by it.
+- Unknown fields are rejected.
+- `$identify` and `$create_alias` are applied before the batch is buffered, so a failed
+  batch can be re-sent as is.
+- Requests are rate limited per key (3000/minute by default, since a proxy route funnels a
+  whole site through one key) and answered with `503` + `Retry-After` when the write buffer
+  is full. Both are meant to be retried.
+
+Query semantics are on the [Queries](/concepts/queries) page.

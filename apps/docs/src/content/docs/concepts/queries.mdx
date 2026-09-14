@@ -1,0 +1,72 @@
+---
+title: Queries
+description: Trends, funnels and retention, and the semantics each one guarantees.
+sidebar:
+  order: 11
+---
+
+All three query types take a JSON spec, authenticate with a **read key**, work in UTC and
+resolve distinct ids to persons, so an anonymous visit and the later login count as one
+user.
+
+## Trends (insights)
+
+`POST /api/v1/query/insights` returns event counts or unique users over time.
+
+```json
+{
+  "events": [{ "name": "signup" }],
+  "date_range": { "from": "2026-09-01T00:00:00Z", "to": "2026-10-01T00:00:00Z" },
+  "interval": "day",
+  "measure": "unique_users",
+  "breakdown": { "property": "plan" },
+  "filters": [{ "property": "country", "operator": "eq", "value": "DE" }]
+}
+```
+
+- `date_range.to` is exclusive.
+- Buckets are UTC; weeks start on Monday.
+- Every bucket in the range is returned, zero-filled.
+- Breakdowns return the most frequent values (default 25, max 100). Property values that
+  are not strings are rendered as their JSON text; missing ones as `""`.
+
+## Funnels
+
+`POST /api/v1/query/funnels` counts persons who did the steps in order.
+
+```json
+{
+  "steps": [{ "name": "page_view" }, { "name": "signup" }, { "name": "purchase" }],
+  "date_range": { "from": "2026-09-01T00:00:00Z", "to": "2026-10-01T00:00:00Z" },
+  "conversion_window": { "value": 3, "unit": "day" }
+}
+```
+
+- Other events in between steps are fine.
+- The last step must fall inside `conversion_window` of the first (default 7 days, max 90).
+- Each step may carry its own property filters.
+
+## Retention
+
+`POST /api/v1/query/retention` draws a cohort grid.
+
+```json
+{
+  "start_event": { "name": "signup" },
+  "return_event": { "name": "page_view" },
+  "date_range": { "from": "2026-09-01T00:00:00Z", "to": "2026-10-01T00:00:00Z" },
+  "interval": "week",
+  "periods": 8
+}
+```
+
+- Users are grouped into cohorts by the period they did `start_event` in.
+- Each cohort counts how many did `return_event` (default: the same event) 0, 1, …
+  `periods - 1` periods later.
+- Return events are scanned past `date_range.to`, so the last cohorts are complete.
+
+## Saved reports
+
+`/api/v1/reports` stores any of the three specs by name (`kind`: `insights`, `funnel`,
+`retention`), validated per kind on write, so a team shares the same definitions. See the
+[HTTP API](/reference/http-api).

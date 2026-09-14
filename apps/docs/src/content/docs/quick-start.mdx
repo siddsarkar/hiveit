@@ -1,0 +1,77 @@
+---
+title: Quick start
+description: Boot the stack, create a project, send an event and query it back.
+sidebar:
+  order: 1
+  badge: Start here
+---
+
+Requirements: Docker with Compose v2.
+
+## 1. Start the stack
+
+```sh
+cp .env.example .env
+# set HIVEIT_ADMIN_TOKEN in .env (at least 32 characters): openssl rand -hex 32
+docker compose up -d --build
+```
+
+Open `http://localhost:3000`. The same origin serves the JSON API and the dashboard, so
+there is no second service and no CORS to configure. Migrations run automatically on boot.
+
+## 2. Create a project
+
+The admin token creates projects. The response holds one write key and one read key, and
+the secrets are shown once.
+
+```sh
+curl -s -X POST http://localhost:3000/api/v1/admin/projects \
+  -H "Authorization: Bearer $HIVEIT_ADMIN_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"My app"}'
+```
+
+## 3. Send an event
+
+Use the **write key** (`hvw_...`):
+
+```sh
+curl -s -X POST http://localhost:3000/e \
+  -H "Authorization: Bearer hvw_..." \
+  -H "Content-Type: application/json" \
+  -d '{
+    "events": [
+      { "event_id": "6f1c2d3e-4b5a-4c6d-8e7f-90a1b2c3d4e5", "event": "signup",
+        "distinct_id": "user-42", "timestamp": "2026-09-10T12:00:00Z",
+        "properties": { "plan": "pro" } }
+    ],
+    "sdk": { "name": "curl", "version": "0" }
+  }'
+```
+
+## 4. Query it
+
+Use the **read key** (`hvr_...`):
+
+```sh
+curl -s -X POST http://localhost:3000/api/v1/query/insights \
+  -H "Authorization: Bearer hvr_..." \
+  -H "Content-Type: application/json" \
+  -d '{
+    "events": [{ "name": "signup" }],
+    "date_range": { "from": "2026-09-01T00:00:00Z", "to": "2026-10-01T00:00:00Z" },
+    "interval": "day",
+    "measure": "unique_users",
+    "breakdown": { "property": "plan" },
+    "filters": [{ "property": "country", "operator": "eq", "value": "DE" }]
+  }'
+```
+
+`pnpm smoke` runs exactly this flow against the running stack and checks that re-sending a
+batch does not double count.
+
+## Next
+
+- Wire up your app with an SDK: [Express](/sdks/express), [Next.js](/sdks/next) or
+  [the browser](/sdks/browser).
+- Open the [dashboard](/concepts/dashboard) and paste the read key.

@@ -1,0 +1,39 @@
+---
+title: Operations
+description: Migrations, shutdown, the durability model and single-instance assumptions.
+sidebar:
+  order: 32
+---
+
+## Migrations
+
+Migrations run on boot for both Postgres and ClickHouse and are recorded with checksums. An
+edited, already-applied migration fails startup on purpose.
+
+Migrations are expand-only: a deploy overlaps the old and new version, and a rollback runs
+old code against the new schema, so a migration may only add.
+
+## Shutdown
+
+On `SIGTERM` or `SIGINT` the service stops accepting requests, flushes the write buffer
+(with bounded retries), then closes connections. Events that still cannot be written are
+counted in `hiveit_ingest_events_dropped_total` and logged.
+
+## Durability model
+
+`/e` answers `202` once the batch is buffered in memory. A crash between `202` and the
+ClickHouse write loses at most one flush interval of events. The SDKs retry on failure and
+the store deduplicates, so the trade is bounded loss for ingestion latency.
+
+## Single instance
+
+ClickHouse migrations and the identity mirror assume one API process. The mirror resyncs
+the whole mapping on boot (one row per known distinct id) and is eventually consistent
+within one poll interval; Postgres is the source of truth.
+
+## Health and metrics
+
+- `GET /health` is liveness.
+- `GET /ready` checks that Postgres and ClickHouse are reachable.
+- `GET /metrics` exposes Prometheus metrics with the `hiveit_` prefix. Expose it only on a
+  private network.

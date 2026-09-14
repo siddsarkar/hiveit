@@ -1,0 +1,62 @@
+---
+title: Autonomous loop
+description: The agent pipeline that maintains the repository, and the gate it cannot argue with.
+sidebar:
+  order: 41
+---
+
+The repository is meant to be maintained by an agent, and the safety comes from the pipeline
+being strict rather than the agent being clever. `apps/agent` is that pipeline.
+
+## One tick
+
+For each Ready ticket, in priority order, the loop:
+
+1. refuses it unless it has acceptance criteria written as testable statements;
+2. cuts a fresh git worktree;
+3. runs Claude Code non-interactively as the author (tests first, then implementation, a
+   hard dollar budget, no push, no `gh`, no network);
+4. runs the gate itself rather than believing the model (`pnpm check`, the migration
+   linter, the blast-radius policy);
+5. commits, pushes and opens a pull request;
+6. runs a second, independent model with a review rubric and read-only tools, whose
+   structured verdict decides whether the author gets a rework round.
+
+Two rounds, then the ticket is Blocked with the PR left open for a person. Anything red at
+any step blocks the ticket with what was tried.
+
+It never merges. `HIVEIT_AGENT_PAUSED=true` stops the next tick. A per-ticket and a per-day
+cost cap stop runaway spend, and `pnpm --filter @hiveit/agent digest` renders the day's
+outcomes for Slack.
+
+## The gate
+
+The gate lives in `tooling/gate`, a protected path.
+
+- **Migration linter.** Every migration must be expand-only. Dropping, renaming, retyping,
+  adding `NOT NULL` without a default, validating a constraint immediately, truncating or
+  mutating rows needs an explicit `-- hiveit-migration: allow <rule> because <reason>`
+  marker, and a person. ClickHouse files hold one statement that is safe to run twice. A
+  migration already on `main` can never be edited or deleted.
+- **Blast radius.** A PR from the agent may change at most 30 files and 2000 lines, and may
+  not touch migrations, SDK public APIs, CI, the agent's own code and prompts, `AGENTS.md`,
+  coverage ratchets, dependencies, the container files, auth or API keys. Those need a
+  ticket tagged `pipeline:restricted`, which the loop skips and a person handles.
+
+## Try it locally
+
+Nothing leaves your machine:
+
+```sh
+HIVEIT_AGENT_MODE=local HIVEIT_AGENT_TICKETS_DIR=apps/agent/examples/tickets \
+HIVEIT_AGENT_REPO_DIR=$(pwd) node apps/agent/src/cli.ts tick
+```
+
+Worktrees are cut into `.claude/worktrees/` inside the checkout; override with
+`HIVEIT_AGENT_WORKTREES_DIR`.
+
+## Turn it on
+
+Set the repository variable `HIVEIT_AGENT_ENABLED=true` and the secrets named in
+`.github/workflows/agent.yml`. It then runs one dry-run tick an hour against a Notion board.
+`apps/agent/docs/ticket-template.md` says what a ticket must look like.

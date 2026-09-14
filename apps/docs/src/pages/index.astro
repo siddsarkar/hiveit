@@ -1,0 +1,51 @@
+---
+import { config } from "virtual:nimbus/config";
+import { withBase } from "@cloudflare/nimbus-docs/runtime";
+import Header from "../components/Header.astro";
+import BaseLayout from "../layouts/BaseLayout.astro";
+
+// Prerender explicitly so the homepage stays a static route under
+// `output: "server"` — an adapter alone must add zero on-demand routes.
+export const prerender = true;
+---
+
+<BaseLayout title={config.title} description={config.description}>
+  <div class="flex flex-col min-h-screen">
+    <Header />
+    <main id="main-content" tabindex="-1" class="flex-1 mx-auto max-w-2xl w-full px-6 py-24">
+      <h1
+        class="text-foreground leading-tight"
+        style="font-size: var(--nb-h1-size); font-weight: var(--nb-h1-weight); letter-spacing: var(--nb-h1-tracking);"
+      >
+        {config.title}
+      </h1>
+      <p class="mt-2 text-[1.0625rem] text-muted-foreground leading-relaxed">
+        {config.description}
+      </p>
+
+      <div class="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <a
+          href={withBase("/quick-start", import.meta.env.BASE_URL)}
+          class="block rounded-lg border border-border p-4 transition-colors hover:border-border-strong no-underline"
+        >
+          <div class="font-medium text-foreground">Quick start</div>
+          <div class="mt-0.5 text-sm text-muted-foreground">Boot it, send an event</div>
+        </a>
+        <a
+          href={withBase("/sdks", import.meta.env.BASE_URL)}
+          class="block rounded-lg border border-border p-4 transition-colors hover:border-border-strong no-underline"
+        >
+          <div class="font-medium text-foreground">SDKs</div>
+          <div class="mt-0.5 text-sm text-muted-foreground">One line in your backend</div>
+        </a>
+        <a
+          href={withBase("/reference/http-api", import.meta.env.BASE_URL)}
+          class="block rounded-lg border border-border p-4 transition-colors hover:border-border-strong no-underline"
+        >
+          <div class="font-medium text-foreground">HTTP API</div>
+          <div class="mt-0.5 text-sm text-muted-foreground">Every endpoint</div>
+        </a>
+      </div>
+    </main>
+  </div>
+</BaseLayout>
