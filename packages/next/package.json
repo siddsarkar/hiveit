@@ -1,6 +1,6 @@
 {
   "name": "@hiveit/next",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "hiveit analytics for Next.js: a proxy route handler, a client provider with automatic pageviews, and a server-side client.",
   "keywords": [
     "analytics",
