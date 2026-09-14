@@ -1,0 +1,35 @@
+name: Feature request
+description: Something hiveit should do that it does not do today.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A few things are deliberately out of scope for v1 and are listed in [AGENTS.md](../blob/main/AGENTS.md#out-of-scope-for-v1-do-not-drift-into-these): cohorts, feature flags, session replay, alerts, request auto-capture, per-project timezones, self-service signup, multi-node ClickHouse. A request for one of these is welcome, but say why it should move up.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you are trying to do and why the current behaviour gets in the way. Concrete beats abstract.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: What you would like to see. If it touches the API or an SDK, sketch the request or the call.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Workarounds you tried, or other designs you rejected and why.
+  - type: dropdown
+    id: contribute
+    attributes:
+      label: Would you work on this?
+      options:
+        - Yes, with some guidance
+        - Yes, independently
+        - No
