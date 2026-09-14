@@ -5,8 +5,8 @@ sidebar:
   order: 2
 ---
 
-hiveit ships as one container image, `ghcr.io/siddsarkar/hiveit`, built for `linux/amd64`
-and `linux/arm64`. It needs Postgres and ClickHouse next to it, and the compose file below
+hiveit ships as one container image, `ghcr.io/siddsarkar/hiveit`, mirrored on Docker Hub as
+`siddsarkar/hiveit`, built for `linux/amd64` and `linux/arm64`. It needs Postgres and ClickHouse next to it, and the compose file below
 provides both.
 
 Requirements: Docker with Compose v2. Nothing is built on your machine and no clone is needed.
@@ -45,10 +45,11 @@ and send the first event.
 | `edge` | The tip of `main`. It passed CI, but it is not a release. |
 | `sha-<commit>` | One exact commit. |
 
-Pin by setting `HIVEIT_IMAGE` in `.env`:
+Pin by setting `HIVEIT_IMAGE` in `.env`, from either registry:
 
 ```sh
 HIVEIT_IMAGE=ghcr.io/siddsarkar/hiveit:1.0.0
+HIVEIT_IMAGE=siddsarkar/hiveit:1.0.0            # the same image from Docker Hub
 ```
 
 Every image carries an SBOM and buildx provenance. Once the repository is public, GitHub also

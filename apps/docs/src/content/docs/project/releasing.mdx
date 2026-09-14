@@ -9,7 +9,8 @@ Two things ship from this repository, on two independent cadences.
 
 ## The service image
 
-`ghcr.io/siddsarkar/hiveit` is built by `.github/workflows/release-image.yml`.
+`ghcr.io/siddsarkar/hiveit` is built by `.github/workflows/release-image.yml` and mirrored to
+Docker Hub as `siddsarkar/hiveit` whenever the `DOCKERHUB_TOKEN` secret is set.
 
 - Every push to `main` publishes `edge` and `sha-<commit>`.
 - A tag `vX.Y.Z` publishes `X.Y.Z`, `X.Y`, `X` and `latest`.
@@ -67,6 +68,12 @@ served from jsDelivr at `https://cdn.jsdelivr.net/npm/@hiveit/browser@1/dist/hiv
   token. Provenance then comes from the workflow's OIDC identity alone.
 - GHCR needs nothing: the workflow pushes with the repository's own `GITHUB_TOKEN`. The
   first push creates a private package; make it public once under the package's settings.
+  Package visibility is separate from the repository's, so a private repository can still
+  serve a public image.
+- Docker Hub needs a `DOCKERHUB_TOKEN` secret: a personal access token with Read & Write
+  scope from hub.docker.com. A free account pushes only to its own username namespace,
+  which is why the mirror lives under `siddsarkar/`. Without the secret the Docker Hub
+  steps are skipped and only GHCR is published.
 
 `pnpm release:check` runs locally and in the workflow: it fails if any `src/version.ts` has
 drifted from its manifest, and it packs every SDK into `.packs/` so a broken `publishConfig`

@@ -11,7 +11,8 @@ curl -fsSL  https://raw.githubusercontent.com/siddsarkar/hiveit/main/deploy/.env
 docker compose up -d
 ```
 
-The image is `ghcr.io/siddsarkar/hiveit`, published for `linux/amd64` and `linux/arm64`:
+The image is `ghcr.io/siddsarkar/hiveit`, mirrored as `docker.io/siddsarkar/hiveit` on Docker
+Hub, published for `linux/amd64` and `linux/arm64`. Both carry the same tags:
 
 | Tag | Meaning |
 | --- | --- |

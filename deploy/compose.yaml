@@ -10,6 +10,7 @@ name: hiveit
 #
 # Upgrade:  docker compose pull && docker compose up -d
 # Pin:      HIVEIT_IMAGE=ghcr.io/siddsarkar/hiveit:1.0.0 in .env (default: the latest 1.x)
+# Docker Hub: HIVEIT_IMAGE=siddsarkar/hiveit:1 publishes the same image from docker.io
 #
 # http://localhost:3000 serves both the JSON API and the dashboard. Migrations run on
 # boot and are expand-only, so a newer image always runs against the previous schema.
