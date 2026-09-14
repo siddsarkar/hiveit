@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="t">
+  <title id="t">hiveit</title>
+  <rect width="512" height="512" rx="112" fill="#18181b"/>
+  <g id="icon" transform="translate(64 64) scale(0.75)"><path fill="#ffffff" d="M124 64H208V220H388V448H304V304H208V448H124Z"/><circle fill="#2a78d6" cx="346" cy="142" r="42"/></g>
+</svg>

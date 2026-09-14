@@ -8,6 +8,7 @@ import { useSession } from "../../auth/SessionProvider.tsx";
 import { maskToken } from "../../auth/session.ts";
 import { ProjectProvider, useProject } from "../../projects/ProjectProvider.tsx";
 import { Button, cx } from "../ui/primitives.tsx";
+import { Logo } from "./Logo.tsx";
 import { ProjectSwitcher } from "./ProjectSwitcher.tsx";
 import { SetupGate } from "./SetupGate.tsx";
 import { SignInGate } from "./SignInGate.tsx";
@@ -69,7 +70,7 @@ function Shell({ children }: { readonly children: ReactNode }) {
         className="flex w-52 shrink-0 flex-col border-r border-hairline bg-surface"
       >
         <div className="flex h-12 items-center gap-2 border-b border-hairline px-4">
-          <span aria-hidden className="size-2 rounded-full bg-accent" />
+          <Logo className="size-4" />
           <span className="text-[13px] font-semibold tracking-tight">hiveit</span>
         </div>
         <ProjectSwitcher />

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/siddsarkar/hiveit/security/advisories/new
+    about: Report privately. Please do not open a public issue for a security problem.
+  - name: Documentation
+    url: https://github.com/siddsarkar/hiveit/tree/main/apps/docs/src/content/docs
+    about: Install, quick start, SDK and API reference. Fixes to the docs are pull requests like any other.

@@ -8,6 +8,7 @@ import type { ProjectListResponse } from "../../api/types.ts";
 import { useSession } from "../../auth/SessionProvider.tsx";
 import { describeTokenProblem } from "../../auth/session.ts";
 import { Button, TextInput } from "../ui/primitives.tsx";
+import { Logo } from "./Logo.tsx";
 
 /**
  * The dashboard has no accounts: the operator signs in with the admin token
@@ -56,7 +57,7 @@ export function SignInGate() {
         className="w-full max-w-md rounded-md border border-hairline bg-surface p-6"
       >
         <div className="flex items-center gap-2">
-          <span aria-hidden className="size-2 rounded-full bg-accent" />
+          <Logo className="size-5" />
           <h1 className="text-[15px] font-semibold tracking-tight">hiveit</h1>
         </div>
         <p className="mt-3 text-[13px] text-ink-secondary">

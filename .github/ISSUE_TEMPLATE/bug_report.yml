@@ -1,0 +1,57 @@
+name: Bug report
+description: Something behaves differently from what the documentation says.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. For a security problem, do not open an issue: see [SECURITY.md](../blob/main/SECURITY.md).
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Service (ingestion, queries, API)
+        - Dashboard
+        - "@hiveit/core"
+        - "@hiveit/express"
+        - "@hiveit/next"
+        - "@hiveit/browser"
+        - Container image / compose
+        - Documentation site
+        - Autonomous loop (apps/agent)
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Image tag (`docker inspect` or the `edge` / `sha-...` tag) and, for an SDK, the npm version.
+      placeholder: ghcr.io/siddsarkar/hiveit:1.2.0, @hiveit/next 1.1.1
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what happened instead. Include the request and response when it is an API call, with keys redacted.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: The shortest path from `docker compose up` to the problem. A failing test or a `curl` is ideal.
+      render: sh
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant lines from `docker compose logs api` or the browser console. Redact tokens and keys.
+      render: text
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: OS, Docker version, Node version for SDK issues, browser for `@hiveit/browser` issues.

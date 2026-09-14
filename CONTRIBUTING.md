@@ -6,6 +6,11 @@ packages" pull request, whose merge publishes the SDKs to npm. Merging is theref
 decision, and this document is the checklist for making it. Conventions for the code itself
 are in [AGENTS.md](AGENTS.md); this file covers only the path from a branch to `main`.
 
+Everyone taking part is expected to follow the [code of conduct](CODE_OF_CONDUCT.md). A
+security problem goes through [SECURITY.md](SECURITY.md), never a public issue. For anything
+else, an issue with the bug or feature template is the right place to start a conversation
+before a large change.
+
 ## 1. Branch
 
 - Branch from an up-to-date `main`. Name it `feat/<topic>`, `fix/<topic>`, `chore/<topic>`

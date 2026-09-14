@@ -2,6 +2,15 @@
   "name": "hiveit",
   "private": true,
   "description": "Self-hosted product analytics: one container, one line in your backend.",
+  "license": "MIT",
+  "homepage": "https://github.com/siddsarkar/hiveit#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/siddsarkar/hiveit.git"
+  },
+  "bugs": {
+    "url": "https://github.com/siddsarkar/hiveit/issues"
+  },
   "packageManager": "pnpm@11.21.0",
   "engines": {
     "node": ">=24"

@@ -18,6 +18,8 @@ export const ogCardConfig = {
   ],
   border: { color: [39, 39, 42], width: 2, side: "inline-start" },
   padding: 96,
+  // The mark in white (assets/brand/icon-dark.svg rasterised) on the dark card.
+  logo: { path: "./src/assets/og-logo.png", size: [88] },
   fonts: ["./public/fonts/Inter-Bold.ttf"],
   font: {
     title: {
