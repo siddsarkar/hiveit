@@ -3,30 +3,34 @@
 import { useId } from "react";
 import { type ThemeChoice, useTheme } from "../../app/ThemeProvider.tsx";
 import { cx } from "../ui/primitives.tsx";
+import { MoonIcon, SunIcon } from "./icons.tsx";
 
-const CHOICES: ReadonlyArray<{ value: ThemeChoice; label: string }> = [
-  { value: "system", label: "Auto" },
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
+const CHOICES: ReadonlyArray<{ value: ThemeChoice; label: string; Icon: typeof SunIcon }> = [
+  { value: "dark", label: "Dark", Icon: MoonIcon },
+  { value: "light", label: "Light", Icon: SunIcon },
 ];
 
-/** Real radio inputs behind styled labels: keyboard and screen readers get the native control. */
+/**
+ * Real radio inputs behind styled labels: keyboard and screen readers get the
+ * native control. Stacked, so it fits the icon rail.
+ */
 export function ThemeToggle() {
   const { choice, setChoice } = useTheme();
   const name = useId();
 
   return (
-    <fieldset className="flex rounded-sm border border-hairline p-0.5">
+    <fieldset className="flex flex-col gap-0.5 rounded-md border border-hairline bg-page p-0.5">
       <legend className="sr-only">Color theme</legend>
       {CHOICES.map((option) => (
         <label
           key={option.value}
+          title={`${option.label} theme`}
           className={cx(
-            "flex-1 cursor-pointer rounded-[3px] px-1.5 py-1 text-center text-[11px] transition-colors",
+            "flex cursor-pointer flex-col items-center gap-0.5 rounded-[6px] border px-1 py-1.5 text-[9.5px] font-medium leading-none transition-colors",
             "focus-within:ring-2 focus-within:ring-accent/40",
             choice === option.value
-              ? "bg-raised font-medium text-ink"
-              : "text-ink-muted hover:text-ink",
+              ? "border-hairline bg-raised text-ink"
+              : "border-transparent text-ink-muted hover:text-ink",
           )}
         >
           <input
@@ -37,6 +41,7 @@ export function ThemeToggle() {
             onChange={() => setChoice(option.value)}
             className="sr-only"
           />
+          <option.Icon size={15} />
           {option.label}
         </label>
       ))}

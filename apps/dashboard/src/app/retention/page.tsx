@@ -9,7 +9,7 @@ import { EventPicker } from "../../components/query/EventPicker.tsx";
 import { SaveReportButton } from "../../components/query/SaveReportButton.tsx";
 import { useReportSeed } from "../../components/query/useReportSpec.ts";
 import { PageHeader } from "../../components/shell/AppShell.tsx";
-import { Card, Field, Select, TextInput } from "../../components/ui/primitives.tsx";
+import { Card, Field, Segmented, TextInput } from "../../components/ui/primitives.tsx";
 import { formatBucket, presetRange } from "../../lib/dates.ts";
 import { formatNumber, formatPercent } from "../../lib/format.ts";
 import {
@@ -21,6 +21,11 @@ import {
 import { useScope } from "../../projects/ProjectProvider.tsx";
 
 const INTERVALS: ReadonlyArray<RetentionSpec["interval"]> = ["day", "week", "month"];
+const PERIOD_LABELS: Readonly<Record<RetentionSpec["interval"], string>> = {
+  day: "Day",
+  week: "Week",
+  month: "Month",
+};
 
 function RetentionBuilder() {
   const scope = useScope();
@@ -69,7 +74,7 @@ function RetentionBuilder() {
         }
       />
 
-      <div className="flex flex-col gap-4 p-6">
+      <div className="flex flex-col gap-3 p-4">
         <Card title="Cohorts">
           <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
             <Field label="Start event" className="sm:col-span-2 lg:col-span-1">
@@ -99,20 +104,17 @@ function RetentionBuilder() {
                 </button>
               )}
             </Field>
-            <Field label="Period" htmlFor="retention-interval">
-              <Select
-                id="retention-interval"
+            <Field label="Period">
+              <Segmented
+                label="Period"
+                options={INTERVALS.map((interval) => ({
+                  value: interval,
+                  label: PERIOD_LABELS[interval],
+                }))}
                 value={spec.interval}
-                onChange={(event) =>
-                  patch({ interval: event.target.value as RetentionSpec["interval"] })
-                }
-              >
-                {INTERVALS.map((interval) => (
-                  <option key={interval} value={interval}>
-                    {interval}
-                  </option>
-                ))}
-              </Select>
+                onChange={(interval) => patch({ interval })}
+                className="self-start"
+              />
             </Field>
             <Field label="Periods" htmlFor="retention-periods">
               <TextInput
@@ -192,7 +194,7 @@ function RetentionBuilder() {
 
 export default function RetentionPage() {
   return (
-    <Suspense fallback={<div className="p-6 text-[12px] text-ink-muted">Loading…</div>}>
+    <Suspense fallback={<div className="p-4 text-[12px] text-ink-muted">Loading…</div>}>
       <RetentionBuilder />
     </Suspense>
   );

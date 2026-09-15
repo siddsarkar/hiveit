@@ -10,7 +10,16 @@ import { FilterEditor } from "../../components/query/FilterEditor.tsx";
 import { SaveReportButton } from "../../components/query/SaveReportButton.tsx";
 import { useReportSeed } from "../../components/query/useReportSpec.ts";
 import { PageHeader } from "../../components/shell/AppShell.tsx";
-import { Button, Card, Field, Select, TextInput } from "../../components/ui/primitives.tsx";
+import { CloseIcon } from "../../components/shell/icons.tsx";
+import {
+  Button,
+  Card,
+  Field,
+  IconButton,
+  Segmented,
+  Select,
+  TextInput,
+} from "../../components/ui/primitives.tsx";
 import {
   defaultInterval,
   formatBucket,
@@ -74,14 +83,12 @@ function InsightsBuilder() {
         }
       />
 
-      <div className="flex flex-col gap-4 p-6">
+      <div className="flex flex-col gap-3 p-4">
         <Card title="Query">
           <div className="flex flex-col gap-4 p-4">
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-medium uppercase tracking-wide text-ink-muted">
-                  Events
-                </span>
+                <span className="eyebrow">Events</span>
                 <Button
                   variant="ghost"
                   disabled={spec.events.length >= MAX_EVENTS}
@@ -106,16 +113,15 @@ function InsightsBuilder() {
                       }
                     />
                   </div>
-                  <Button
-                    variant="ghost"
-                    aria-label={`Remove event ${index + 1}`}
+                  <IconButton
+                    label={`Remove event ${index + 1}`}
                     disabled={spec.events.length === 1}
                     onClick={() =>
                       patch({ events: spec.events.filter((_, position) => position !== index) })
                     }
                   >
-                    ✕
-                  </Button>
+                    <CloseIcon size={15} />
+                  </IconButton>
                 </div>
               ))}
             </div>
@@ -133,18 +139,17 @@ function InsightsBuilder() {
                   <option value="unique_users">Unique users</option>
                 </Select>
               </Field>
-              <Field label="Interval" htmlFor="interval">
-                <Select
-                  id="interval"
+              <Field label="Interval">
+                <Segmented
+                  label="Interval"
+                  options={INTERVALS.map((interval) => ({
+                    value: interval,
+                    label: INTERVAL_LABELS[interval],
+                  }))}
                   value={spec.interval}
-                  onChange={(event) => patch({ interval: event.target.value as Interval })}
-                >
-                  {INTERVALS.map((interval) => (
-                    <option key={interval} value={interval}>
-                      {interval}
-                    </option>
-                  ))}
-                </Select>
+                  onChange={(interval) => patch({ interval })}
+                  className="self-start"
+                />
               </Field>
               <Field label="Break down by property" htmlFor="breakdown">
                 <TextInput
@@ -233,7 +238,7 @@ function InsightsBuilder() {
 export default function InsightsPage() {
   // useSearchParams needs a Suspense boundary in a static export.
   return (
-    <Suspense fallback={<div className="p-6 text-[12px] text-ink-muted">Loading…</div>}>
+    <Suspense fallback={<div className="p-4 text-[12px] text-ink-muted">Loading…</div>}>
       <InsightsBuilder />
     </Suspense>
   );

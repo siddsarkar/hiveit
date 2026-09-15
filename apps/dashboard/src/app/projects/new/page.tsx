@@ -16,7 +16,7 @@ export default function NewProjectPage() {
         title="New project"
         description="One app or site, with its own keys, events, persons and reports"
       />
-      <div className="p-6">
+      <div className="p-4">
         <Card className="max-w-md">
           <div className="p-5">
             <CreateProjectForm

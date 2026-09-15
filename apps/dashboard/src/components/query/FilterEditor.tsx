@@ -1,7 +1,8 @@
 "use client";
 
 import { FILTER_OPERATORS, type FilterOperator, type PropertyFilter } from "../../lib/specs.ts";
-import { Button, Select, TextInput } from "../ui/primitives.tsx";
+import { CloseIcon } from "../shell/icons.tsx";
+import { Button, IconButton, Select, TextInput } from "../ui/primitives.tsx";
 
 /** Switching operators keeps the property and, where the new operator takes one, the value. */
 function withOperator(filter: PropertyFilter, operator: FilterOperator): PropertyFilter {
@@ -28,9 +29,7 @@ export function FilterEditor({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between">
-        <span className="text-[11px] font-medium uppercase tracking-wide text-ink-muted">
-          {label}
-        </span>
+        <span className="eyebrow">{label}</span>
         <Button
           variant="ghost"
           onClick={() => onChange([...filters, { property: "", operator: "eq", value: "" }])}
@@ -73,13 +72,12 @@ export function FilterEditor({
                 onChange={(event) => update(index, { ...filter, value: event.target.value })}
               />
             )}
-            <Button
-              variant="ghost"
-              aria-label={`Remove filter ${index + 1}`}
+            <IconButton
+              label={`Remove filter ${index + 1}`}
               onClick={() => onChange(filters.filter((_, position) => position !== index))}
             >
-              ✕
-            </Button>
+              <CloseIcon size={15} />
+            </IconButton>
           </div>
         ))
       )}

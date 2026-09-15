@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactNode, useId, useState } from "react";
-import { Button, cx, EmptyState, ErrorState } from "../ui/primitives.tsx";
+import { cx, EmptyState, ErrorState, Segmented } from "../ui/primitives.tsx";
 import { seriesColor } from "./theme.ts";
 
 export interface LegendEntry {
@@ -25,19 +25,19 @@ export function Legend({
     return null;
   }
   return (
-    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 pb-3">
+    <ul className="flex flex-wrap items-center gap-x-5 gap-y-1.5 px-4 pb-3 pt-1">
       {entries.map((entry) => (
-        <li key={entry.label} className="flex items-center gap-1.5 text-[12px] text-ink-secondary">
+        <li key={entry.label} className="flex items-center gap-2 text-[12px] text-ink-secondary">
           {mark === "line" ? (
             <span
               aria-hidden
-              className="h-0.5 w-3 rounded-full"
+              className="h-1 w-3.5 rounded-full"
               style={{ background: seriesColor(entry.colorIndex) }}
             />
           ) : (
             <span
               aria-hidden
-              className="size-2.5 rounded-[2px]"
+              className="size-2.5 rounded-[3px]"
               style={{ background: seriesColor(entry.colorIndex) }}
             />
           )}
@@ -70,9 +70,16 @@ export interface ChartFrameProps {
   readonly children: ReactNode;
 }
 
+type View = "chart" | "table";
+
+const VIEWS: ReadonlyArray<{ value: View; label: string }> = [
+  { value: "chart", label: "Chart" },
+  { value: "table", label: "Table" },
+];
+
 /**
  * Every chart on the dashboard sits in one of these: it owns the title,
- * legend, the loading/error/empty states, and the table view toggle that
+ * legend, the loading/error/empty states, and the chart/table switch that
  * keeps every plotted number reachable without a pointer.
  */
 export function ChartFrame({
@@ -90,44 +97,37 @@ export function ChartFrame({
   table,
   children,
 }: ChartFrameProps) {
-  const [showTable, setShowTable] = useState(false);
+  const [view, setView] = useState<View>("chart");
   const tableId = useId();
 
   return (
-    <section className="rounded-md border border-hairline bg-surface">
-      <header className="flex items-start justify-between gap-3 border-b border-hairline px-4 py-3">
+    <section className="rounded-lg border border-hairline bg-surface">
+      <header className="flex min-h-11 items-center justify-between gap-3 border-b border-hairline px-4 py-2">
         <div className="min-w-0">
-          <h2 className="text-[13px] font-semibold text-ink">{title}</h2>
+          <h2 className="text-[13px] font-medium text-ink">{title}</h2>
           {subtitle !== undefined && (
-            <p className="mt-0.5 text-[12px] text-ink-secondary">{subtitle}</p>
+            <p className="mt-px text-[11.5px] text-ink-muted">{subtitle}</p>
           )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {actions}
-          <Button
-            variant="ghost"
-            aria-expanded={showTable}
-            aria-controls={tableId}
-            onClick={() => setShowTable((previous) => !previous)}
-          >
-            {showTable ? "Chart" : "Table"}
-          </Button>
+          <Segmented options={VIEWS} value={view} onChange={setView} label="View as" />
         </div>
       </header>
 
       {error !== null ? (
         <ErrorState error={error} onRetry={onRetry} />
       ) : isLoading ? (
-        <div className="px-4 py-12 text-center text-[12px] text-ink-muted">Loading…</div>
+        <div className="px-4 py-14 text-center text-[12px] text-ink-muted">Loading…</div>
       ) : isEmpty ? (
         <EmptyState title={empty?.title ?? "No data in this range"} hint={empty?.hint} />
-      ) : showTable ? (
+      ) : view === "table" ? (
         <div id={tableId} className="overflow-x-auto px-4 py-3">
           {table}
         </div>
       ) : (
         <>
-          <div className={cx("px-2 pt-3 transition-opacity", isRefetching && "opacity-60")}>
+          <div className={cx("px-2 pt-4 transition-opacity", isRefetching && "opacity-60")}>
             {children}
           </div>
           <Legend entries={legend} mark={legendMark} />
@@ -154,10 +154,7 @@ export function DataTable({
               // biome-ignore lint/suspicious/noArrayIndexKey: header cells are a fixed, ordered list
               key={index}
               scope="col"
-              className={cx(
-                "py-1.5 pr-4 font-medium text-ink-muted",
-                index > 0 && "text-right tabular",
-              )}
+              className={cx("eyebrow py-1.5 pr-4", index > 0 && "text-right tabular")}
             >
               {cell}
             </th>

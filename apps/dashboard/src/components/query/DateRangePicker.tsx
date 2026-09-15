@@ -11,6 +11,7 @@ import {
   rangeFromDateInputs,
   toDateInput,
 } from "../../lib/dates.ts";
+import { CheckIcon } from "../shell/icons.tsx";
 import { Button, cx, TextInput } from "../ui/primitives.tsx";
 
 /**
@@ -84,7 +85,7 @@ export function DateRangePicker({
         <div
           role="dialog"
           aria-label="Date range"
-          className="absolute left-0 top-9 z-20 w-64 rounded-md border border-hairline bg-surface py-1 shadow-sm"
+          className="absolute right-0 top-9 z-20 w-64 rounded-lg border border-hairline bg-raised py-1"
         >
           <ul>
             {DATE_PRESETS.map((preset) => (
@@ -93,22 +94,18 @@ export function DateRangePicker({
                   type="button"
                   onClick={() => choosePreset(preset)}
                   className={cx(
-                    "flex w-full items-center justify-between px-3 py-1.5 text-left text-[13px] hover:bg-raised",
+                    "flex w-full items-center justify-between px-3 py-1.5 text-left text-[13px] transition-colors hover:bg-surface",
                     selected === preset ? "font-medium text-ink" : "text-ink-secondary",
                   )}
                 >
                   {PRESET_LABELS[preset]}
-                  {selected === preset && (
-                    <span aria-hidden className="text-[16px] font-bold text-accent">
-                      ✓
-                    </span>
-                  )}
+                  {selected === preset && <CheckIcon size={14} className="text-accent" />}
                 </button>
               </li>
             ))}
           </ul>
-          <div className="mt-1 border-t border-hairline px-3 pb-2 pt-2">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-ink-muted">Custom</p>
+          <div className="mt-1 border-t border-hairline px-3 pb-3 pt-2">
+            <p className="eyebrow">Custom</p>
             <div className="mt-1.5 flex items-center gap-1.5">
               <TextInput
                 type="date"

@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { useProject } from "../../projects/ProjectProvider.tsx";
 import { cx } from "../ui/primitives.tsx";
+import { ChevronUpDownIcon, PlusIcon } from "./icons.tsx";
 
 /**
- * The sidebar's project picker: the open project, a list to switch to, and
- * the way to add one. Closes on Escape, on a click outside, and on a choice.
+ * The toolbar's project picker: the open project as a pill, a list to switch
+ * to, and the way to add one. Closes on Escape, on a click outside, and on a
+ * choice.
  */
 export function ProjectSwitcher() {
   const { projects, current, select } = useProject();
@@ -42,7 +44,7 @@ export function ProjectSwitcher() {
   }
 
   return (
-    <div ref={container} className="relative border-b border-hairline p-2">
+    <div ref={container} className="relative shrink-0">
       <button
         type="button"
         aria-haspopup="listbox"
@@ -50,37 +52,23 @@ export function ProjectSwitcher() {
         aria-controls={open ? listId : undefined}
         onClick={() => setOpen((value) => !value)}
         className={cx(
-          "flex w-full items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left transition-colors",
+          "flex h-8 max-w-56 items-center gap-2 rounded-md border px-2.5 text-left transition-colors",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
-          open ? "bg-raised" : "hover:bg-raised",
+          open ? "border-axis bg-raised" : "border-hairline bg-surface hover:border-axis",
         )}
       >
-        <span className="min-w-0">
-          <span className="block text-[10px] font-medium uppercase tracking-wide text-ink-muted">
-            Project
-          </span>
-          <span className="block truncate text-[13px] font-medium text-ink">{current.name}</span>
-        </span>
+        <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-accent" />
+        <span className="eyebrow shrink-0 normal-case tracking-normal">Project</span>
+        <span className="min-w-0 truncate text-[13px] font-medium text-ink">{current.name}</span>
         <span className="sr-only">Switch project</span>
-        <svg
-          aria-hidden
-          viewBox="0 0 16 16"
-          className="size-3.5 shrink-0 text-ink-muted"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M5 6.5 8 3.5l3 3M5 9.5l3 3 3-3" />
-        </svg>
+        <ChevronUpDownIcon size={14} className="shrink-0 text-ink-muted" />
       </button>
       {open && (
         <div
           id={listId}
           role="listbox"
           aria-label="Projects"
-          className="absolute inset-x-2 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-sm border border-hairline bg-surface py-1 shadow-lg"
+          className="absolute left-0 top-full z-20 mt-1 max-h-72 w-60 overflow-y-auto rounded-lg border border-hairline bg-raised py-1"
         >
           {projects.map((project) => {
             const selected = project.id === current.id;
@@ -95,7 +83,7 @@ export function ProjectSwitcher() {
                   setOpen(false);
                 }}
                 className={cx(
-                  "flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] transition-colors hover:bg-raised",
+                  "flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] transition-colors hover:bg-surface",
                   selected ? "font-medium text-ink" : "text-ink-secondary hover:text-ink",
                 )}
               >
@@ -114,11 +102,9 @@ export function ProjectSwitcher() {
             <Link
               href="/projects/new/"
               onClick={() => setOpen(false)}
-              className="flex items-center gap-2 px-3 py-1.5 text-[13px] text-ink-secondary transition-colors hover:bg-raised hover:text-ink"
+              className="flex items-center gap-2 px-3 py-1.5 text-[13px] text-ink-secondary transition-colors hover:bg-surface hover:text-ink"
             >
-              <span aria-hidden className="w-1.5 text-center leading-none">
-                +
-              </span>
+              <PlusIcon size={14} className="shrink-0" />
               New project
             </Link>
           </div>

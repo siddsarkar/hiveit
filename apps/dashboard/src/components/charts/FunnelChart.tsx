@@ -10,16 +10,17 @@ import { useChartSize } from "./useChartSize.ts";
 
 // The right margin holds the value and rate printed past every bar tip, so a
 // full-width first bar never pushes its own label off the canvas.
-const MARGIN = { top: 8, right: 88, bottom: 8, left: 160 } as const;
-const ROW_HEIGHT = 44;
+const MARGIN = { top: 8, right: 96, bottom: 8, left: 168 } as const;
+const ROW_HEIGHT = 46;
 const BAR_HEIGHT = CHART_MARKS.barMaxThickness;
 const MAX_LABEL_CHARS = 22;
 
 /**
- * Horizontal bars, one per step, all measured against the first step, so the
- * shape of the drop-off is the message. Bars are one hue: the steps are an
- * ordered sequence, not distinct identities. Every value is printed beside
- * its bar, so the tooltip only ever adds context, never the number itself.
+ * Horizontal capsules, one per step, all measured against the first step, so
+ * the shape of the drop-off is the message. Bars are one hue: the steps are an
+ * ordered sequence, not distinct identities. A dim track behind each bar shows
+ * the first step's width, so every drop is measured against something. Every
+ * value is printed beside its bar, so the tooltip only ever adds context.
  */
 export function FunnelChart({ steps }: { readonly steps: readonly FunnelStepResult[] }) {
   const { ref, width } = useChartSize();
@@ -50,14 +51,6 @@ export function FunnelChart({ steps }: { readonly steps: readonly FunnelStepResu
         className="touch-none select-none"
       >
         <title>Funnel conversion by step</title>
-        <line
-          x1={plot.x}
-          x2={plot.x}
-          y1={plot.y}
-          y2={plot.y + plot.height}
-          stroke={CHART_INK.axis}
-          strokeWidth={1}
-        />
         {steps.map((step, index) => {
           const rowY = plot.y + index * ROW_HEIGHT;
           const barY = rowY + (ROW_HEIGHT - BAR_HEIGHT) / 2;
@@ -66,7 +59,7 @@ export function FunnelChart({ steps }: { readonly steps: readonly FunnelStepResu
             // biome-ignore lint/suspicious/noArrayIndexKey: two steps may share a name; position is the identity
             <g key={`${step.name}-${index}`}>
               <text
-                x={plot.x - 12}
+                x={plot.x - 14}
                 y={rowY + ROW_HEIGHT / 2}
                 textAnchor="end"
                 dominantBaseline="middle"
@@ -74,28 +67,40 @@ export function FunnelChart({ steps }: { readonly steps: readonly FunnelStepResu
                 fill={CHART_INK.primary}
               >
                 {step.name.length > MAX_LABEL_CHARS
-                  ? `${step.name.slice(0, MAX_LABEL_CHARS - 1)}\u2026`
+                  ? `${step.name.slice(0, MAX_LABEL_CHARS - 1)}…`
                   : step.name}
               </text>
               <path
+                d={barPath(
+                  plot.x,
+                  barY,
+                  plot.width,
+                  BAR_HEIGHT,
+                  "horizontal",
+                  CHART_MARKS.barRadius,
+                )}
+                fill={CHART_INK.grid}
+              />
+              <path
                 d={barPath(plot.x, barY, barWidth, BAR_HEIGHT, "horizontal", CHART_MARKS.barRadius)}
                 fill={seriesColor(0)}
-                opacity={hover === null || hover === index ? 1 : 0.75}
+                opacity={hover === null || hover === index ? 1 : 0.7}
               />
-              {/* Value at the tip, outside the bar, so it never has to fit inside a short one. */}
+              {/* Value past the track, so it never has to fit inside a short bar. */}
               <text
-                x={plot.x + barWidth + 8}
-                y={barY + BAR_HEIGHT / 2}
+                x={plot.x + plot.width + 12}
+                y={barY + BAR_HEIGHT / 2 - 1}
                 dominantBaseline="middle"
-                fontSize={12}
+                fontSize={12.5}
+                fontWeight={500}
                 className="tabular"
                 fill={CHART_INK.primary}
               >
                 {formatNumber(step.count)}
               </text>
               <text
-                x={plot.x + barWidth + 8}
-                y={barY + BAR_HEIGHT / 2 + 14}
+                x={plot.x + plot.width + 12}
+                y={barY + BAR_HEIGHT / 2 + 13}
                 dominantBaseline="middle"
                 fontSize={11}
                 className="tabular"

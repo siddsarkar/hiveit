@@ -10,7 +10,15 @@ import { FilterEditor } from "../../components/query/FilterEditor.tsx";
 import { SaveReportButton } from "../../components/query/SaveReportButton.tsx";
 import { useReportSeed } from "../../components/query/useReportSpec.ts";
 import { PageHeader } from "../../components/shell/AppShell.tsx";
-import { Button, Card, Field, Select, TextInput } from "../../components/ui/primitives.tsx";
+import { CloseIcon } from "../../components/shell/icons.tsx";
+import {
+  Button,
+  Card,
+  Field,
+  IconButton,
+  Select,
+  TextInput,
+} from "../../components/ui/primitives.tsx";
 import { presetRange } from "../../lib/dates.ts";
 import { formatDuration, formatNumber, formatPercent } from "../../lib/format.ts";
 import { defaultFunnelSpec, type FunnelSpec, isFunnelSpecReady } from "../../lib/specs.ts";
@@ -73,7 +81,7 @@ function FunnelBuilder() {
         }
       />
 
-      <div className="flex flex-col gap-4 p-6">
+      <div className="flex flex-col gap-3 p-4">
         <Card title="Steps" subtitle="In order. Other events in between are allowed.">
           <div className="flex flex-col gap-4 p-4">
             {spec.steps.map((step, index) => (
@@ -90,16 +98,15 @@ function FunnelBuilder() {
                       onChange={(name) => patchStep(index, { name })}
                     />
                   </div>
-                  <Button
-                    variant="ghost"
-                    aria-label={`Remove step ${index + 1}`}
+                  <IconButton
+                    label={`Remove step ${index + 1}`}
                     disabled={spec.steps.length <= 2}
                     onClick={() =>
                       patch({ steps: spec.steps.filter((_, position) => position !== index) })
                     }
                   >
-                    ✕
-                  </Button>
+                    <CloseIcon size={15} />
+                  </IconButton>
                 </div>
                 <div className="mt-2 pl-7">
                   <FilterEditor
@@ -207,7 +214,7 @@ function FunnelBuilder() {
 
 export default function FunnelsPage() {
   return (
-    <Suspense fallback={<div className="p-6 text-[12px] text-ink-muted">Loading…</div>}>
+    <Suspense fallback={<div className="p-4 text-[12px] text-ink-muted">Loading…</div>}>
       <FunnelBuilder />
     </Suspense>
   );

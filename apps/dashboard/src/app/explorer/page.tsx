@@ -99,7 +99,7 @@ function Explorer() {
     <>
       <PageHeader title="Events" description="The raw event stream, newest first" />
 
-      <div className="flex flex-col gap-4 p-6">
+      <div className="flex flex-col gap-3 p-4">
         <Card>
           <div className="grid gap-3 p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
             <Field label="Event">
@@ -148,16 +148,16 @@ function Explorer() {
               <table className="w-full border-collapse text-[12px]">
                 <thead>
                   <tr className="border-b border-hairline text-left">
-                    <th scope="col" className="px-4 py-2 font-medium text-ink-muted">
+                    <th scope="col" className="eyebrow px-4 py-2">
                       Time
                     </th>
-                    <th scope="col" className="px-4 py-2 font-medium text-ink-muted">
+                    <th scope="col" className="eyebrow px-4 py-2">
                       Event
                     </th>
-                    <th scope="col" className="px-4 py-2 font-medium text-ink-muted">
+                    <th scope="col" className="eyebrow px-4 py-2">
                       Distinct id
                     </th>
-                    <th scope="col" className="px-4 py-2 font-medium text-ink-muted">
+                    <th scope="col" className="eyebrow px-4 py-2">
                       Properties
                     </th>
                   </tr>
@@ -229,17 +229,13 @@ function Explorer() {
           >
             <div className="grid gap-4 p-4 lg:grid-cols-2">
               <div>
-                <p className="text-[11px] font-medium uppercase tracking-wide text-ink-muted">
-                  Properties
-                </p>
+                <p className="eyebrow">Properties</p>
                 <pre className="mt-1 overflow-x-auto rounded-sm bg-raised p-3 font-mono text-[11px] text-ink">
                   {JSON.stringify(selected.properties, null, 2)}
                 </pre>
               </div>
               <div>
-                <p className="text-[11px] font-medium uppercase tracking-wide text-ink-muted">
-                  Identity
-                </p>
+                <p className="eyebrow">Identity</p>
                 <div className="mt-2">
                   <PersonPanel distinctId={selected.distinct_id} />
                 </div>
@@ -254,7 +250,7 @@ function Explorer() {
 
 export default function ExplorerPage() {
   return (
-    <Suspense fallback={<div className="p-6 text-[12px] text-ink-muted">Loading…</div>}>
+    <Suspense fallback={<div className="p-4 text-[12px] text-ink-muted">Loading…</div>}>
       <Explorer />
     </Suspense>
   );

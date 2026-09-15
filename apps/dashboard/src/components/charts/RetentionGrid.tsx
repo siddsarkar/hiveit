@@ -7,8 +7,8 @@ import { formatNumber, formatPercent } from "../../lib/format.ts";
 import { rampIndex } from "./scale.ts";
 import { rampInk, SEQUENTIAL_RAMP } from "./theme.ts";
 
-const CELL_WIDTH = 56;
-const CELL_HEIGHT = 30;
+const CELL_WIDTH = 60;
+const CELL_HEIGHT = 32;
 
 interface HoverCell {
   readonly cohortIndex: number;
@@ -17,9 +17,9 @@ interface HoverCell {
 
 /**
  * The cohort grid: one row per cohort, one column per period after it.
- * Cells are shaded on a single-hue sequential ramp by retention rate, and
- * the number is printed in every cell, so the color is a second channel
- * rather than the only one.
+ * Cells are solid fills on a single-hue sequential ramp by retention rate,
+ * dim to bright, and the number is printed in every cell, so the color is a
+ * second channel rather than the only one.
  */
 export function RetentionGrid({
   cohorts,
@@ -42,10 +42,10 @@ export function RetentionGrid({
         </caption>
         <thead>
           <tr>
-            <th scope="col" className="px-2 py-1 text-left font-medium text-ink-muted">
+            <th scope="col" className="eyebrow px-2 py-1.5 text-left">
               Cohort
             </th>
-            <th scope="col" className="px-2 py-1 text-right font-medium text-ink-muted">
+            <th scope="col" className="eyebrow px-2 py-1.5 text-right">
               Users
             </th>
             {periodIndexes.map((period) => (
@@ -53,7 +53,7 @@ export function RetentionGrid({
                 key={period}
                 scope="col"
                 style={{ width: CELL_WIDTH }}
-                className="px-2 py-1 text-center font-medium text-ink-muted"
+                className="eyebrow px-2 py-1.5 text-center"
               >
                 {unit} {period}
               </th>
@@ -75,7 +75,7 @@ export function RetentionGrid({
               {periodIndexes.map((period) => {
                 const value = cohort.values[period] ?? 0;
                 const rate = cohort.size > 0 ? value / cohort.size : 0;
-                // Rate drives the shade; period 0 is always the darkest by definition.
+                // Rate drives the shade; period 0 is always the brightest by definition.
                 const step = cohort.size === 0 ? 0 : rampIndex(rate, 1, SEQUENTIAL_RAMP.length);
                 const isHovered = hover?.cohortIndex === cohortIndex && hover.period === period;
                 return (
@@ -85,12 +85,12 @@ export function RetentionGrid({
                       width: CELL_WIDTH,
                       height: CELL_HEIGHT,
                       background:
-                        cohort.size === 0 ? "var(--raised, var(--surface))" : SEQUENTIAL_RAMP[step],
+                        cohort.size === 0 ? "var(--surface-raised)" : SEQUENTIAL_RAMP[step],
                       color: cohort.size === 0 ? "var(--ink-muted)" : rampInk(step),
                       outline: isHovered ? "2px solid var(--ink)" : undefined,
                       outlineOffset: "-2px",
                     }}
-                    className="tabular rounded-[3px] text-center"
+                    className="tabular rounded-[5px] text-center font-medium"
                     onPointerEnter={() => setHover({ cohortIndex, period })}
                     onPointerLeave={() => setHover(null)}
                   >
@@ -108,7 +108,7 @@ export function RetentionGrid({
           role="status"
           className="mt-2 border-t border-hairline pt-2 text-[12px] text-ink-secondary"
         >
-          <span className="font-semibold text-ink">
+          <span className="font-medium text-ink">
             {formatNumber(cohorts[hover.cohortIndex]?.values[hover.period] ?? 0)}
           </span>{" "}
           of {formatNumber(cohorts[hover.cohortIndex]?.size ?? 0)} users from{" "}

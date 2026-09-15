@@ -7,21 +7,37 @@ import { ApiError } from "../../api/client.ts";
 import { useSession } from "../../auth/SessionProvider.tsx";
 import { maskToken } from "../../auth/session.ts";
 import { ProjectProvider, useProject } from "../../projects/ProjectProvider.tsx";
-import { Button, cx } from "../ui/primitives.tsx";
+import { Button, cx, IconButton } from "../ui/primitives.tsx";
+import {
+  EventsIcon,
+  FunnelIcon,
+  OverviewIcon,
+  ReportsIcon,
+  RetentionIcon,
+  SignOutIcon,
+  TrendsIcon,
+} from "./icons.tsx";
 import { Logo } from "./Logo.tsx";
 import { ProjectSwitcher } from "./ProjectSwitcher.tsx";
 import { SetupGate } from "./SetupGate.tsx";
 import { SignInGate } from "./SignInGate.tsx";
 import { ThemeToggle } from "./ThemeToggle.tsx";
 
-const NAV = [
-  { href: "/", label: "Overview" },
-  { href: "/insights/", label: "Trends" },
-  { href: "/funnels/", label: "Funnels" },
-  { href: "/retention/", label: "Retention" },
-  { href: "/explorer/", label: "Events" },
-  { href: "/reports/", label: "Reports" },
-] as const;
+/** Groups are separated by a hairline in the rail: the overview, the three query types, the rest. */
+const NAV: ReadonlyArray<
+  ReadonlyArray<{ href: string; label: string; Icon: typeof OverviewIcon }>
+> = [
+  [{ href: "/", label: "Overview", Icon: OverviewIcon }],
+  [
+    { href: "/insights/", label: "Trends", Icon: TrendsIcon },
+    { href: "/funnels/", label: "Funnels", Icon: FunnelIcon },
+    { href: "/retention/", label: "Retention", Icon: RetentionIcon },
+  ],
+  [
+    { href: "/explorer/", label: "Events", Icon: EventsIcon },
+    { href: "/reports/", label: "Reports", Icon: ReportsIcon },
+  ],
+];
 
 function isActive(pathname: string, href: string): boolean {
   return href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -29,7 +45,7 @@ function isActive(pathname: string, href: string): boolean {
 
 /**
  * Three gates in order: sign in with the admin token, create the first
- * project if there is none, then the sidebar shell with the project picker.
+ * project if there is none, then the rail shell with the project picker.
  */
 export function AppShell({ children }: { readonly children: ReactNode }) {
   const { token } = useSession();
@@ -67,48 +83,55 @@ function Shell({ children }: { readonly children: ReactNode }) {
     <div className="flex min-h-screen">
       <nav
         aria-label="Sections"
-        className="flex w-52 shrink-0 flex-col border-r border-hairline bg-surface"
+        className="sticky top-0 flex h-screen w-14 shrink-0 flex-col items-center border-r border-hairline bg-surface py-3"
       >
-        <div className="flex h-12 items-center gap-2 border-b border-hairline px-4">
+        <Link
+          href="/"
+          title="hiveit"
+          className="flex size-8 items-center justify-center rounded-md text-ink transition-colors hover:bg-raised"
+        >
           <Logo className="size-4" />
-          <span className="text-[13px] font-semibold tracking-tight">hiveit</span>
-        </div>
-        <ProjectSwitcher />
-        <ul className="flex flex-1 flex-col gap-0.5 p-2">
-          {NAV.map((item) => (
-            <li key={item.href}>
-              <Link
-                href={item.href}
-                aria-current={isActive(pathname, item.href) ? "page" : undefined}
-                className={cx(
-                  "block rounded-sm px-2 py-1.5 text-[13px] transition-colors",
-                  isActive(pathname, item.href)
-                    ? "bg-raised font-medium text-ink"
-                    : "text-ink-secondary hover:bg-raised hover:text-ink",
-                )}
-              >
-                {item.label}
-              </Link>
-            </li>
+          <span className="sr-only">hiveit</span>
+        </Link>
+        <div className="mt-3 flex flex-1 flex-col items-center">
+          {NAV.map((group, groupIndex) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: groups are a fixed, ordered list
+            <ul key={groupIndex} className="flex flex-col items-center gap-0.5">
+              {groupIndex > 0 && <li aria-hidden className="my-1.5 h-px w-6 bg-hairline" />}
+              {group.map((item) => {
+                const active = isActive(pathname, item.href);
+                return (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      title={item.label}
+                      aria-current={active ? "page" : undefined}
+                      className={cx(
+                        "flex size-9 items-center justify-center rounded-md border transition-colors",
+                        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
+                        active
+                          ? "border-hairline bg-raised text-ink"
+                          : "border-transparent text-ink-muted hover:bg-raised hover:text-ink",
+                      )}
+                    >
+                      <item.Icon />
+                      <span className="sr-only">{item.label}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
           ))}
-        </ul>
-        <div className="flex flex-col gap-2 border-t border-hairline p-3">
+        </div>
+        <div className="flex flex-col items-center gap-2">
           <ThemeToggle />
-          <div className="flex items-center justify-between gap-2">
-            <span
-              className="truncate font-mono text-[11px] text-ink-muted"
-              title="Signed in with the admin token"
-            >
-              {token === null ? "" : maskToken(token)}
-            </span>
-            <button
-              type="button"
-              onClick={signOut}
-              className="shrink-0 text-[11px] text-ink-secondary underline-offset-2 hover:text-ink hover:underline"
-            >
-              Sign out
-            </button>
-          </div>
+          <IconButton
+            label="Sign out"
+            onClick={signOut}
+            title={token === null ? "Sign out" : `Sign out (${maskToken(token)})`}
+          >
+            <SignOutIcon />
+          </IconButton>
         </div>
       </nav>
       <main className="min-w-0 flex-1">{children}</main>
@@ -131,7 +154,7 @@ function ProjectsError({
     <div className="flex min-h-screen items-center justify-center bg-page px-6">
       <div
         role="alert"
-        className="w-full max-w-md rounded-md border border-hairline bg-surface p-6"
+        className="w-full max-w-md rounded-lg border border-hairline bg-surface p-6"
       >
         <p className="text-[13px] font-medium text-danger">
           {rejected ? "The API no longer accepts this token" : "Could not load your projects"}
@@ -160,7 +183,11 @@ function ProjectsError({
   );
 }
 
-/** Page header: title on the left, the page's own controls on the right. */
+/**
+ * The toolbar: the project picker, then the page's title and description,
+ * then the page's own controls on the right. One compact row, like the
+ * chart chrome it sits above.
+ */
 export function PageHeader({
   title,
   description,
@@ -171,11 +198,13 @@ export function PageHeader({
   readonly actions?: ReactNode;
 }) {
   return (
-    <header className="flex items-start justify-between gap-4 border-b border-hairline px-6 py-4">
-      <div className="min-w-0">
-        <h1 className="text-[15px] font-semibold tracking-tight text-ink">{title}</h1>
+    <header className="sticky top-0 z-10 flex min-h-14 items-center gap-4 border-b border-hairline bg-page px-4">
+      <ProjectSwitcher />
+      <div aria-hidden className="h-6 w-px shrink-0 bg-hairline" />
+      <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
+        <h1 className="shrink-0 text-[14px] font-medium tracking-tight text-ink">{title}</h1>
         {description !== undefined && (
-          <p className="mt-0.5 text-[12px] text-ink-secondary">{description}</p>
+          <p className="truncate text-[12px] text-ink-muted">{description}</p>
         )}
       </div>
       {actions !== undefined && <div className="flex shrink-0 items-center gap-2">{actions}</div>}

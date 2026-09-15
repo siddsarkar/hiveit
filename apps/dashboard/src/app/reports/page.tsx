@@ -17,7 +17,7 @@ export default function ReportsPage() {
     <>
       <PageHeader title="Reports" description="Saved queries for this project" />
 
-      <div className="p-6">
+      <div className="p-4">
         <Card>
           {reports.isError ? (
             <ErrorState error={reports.error} onRetry={() => void reports.refetch()} />

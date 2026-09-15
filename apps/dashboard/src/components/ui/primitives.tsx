@@ -26,13 +26,13 @@ export function Card({
   readonly className?: string;
 }) {
   return (
-    <section className={cx("rounded-md border border-hairline bg-surface", className)}>
+    <section className={cx("rounded-lg border border-hairline bg-surface", className)}>
       {(title !== undefined || actions !== undefined) && (
-        <header className="flex items-start justify-between gap-3 border-b border-hairline px-4 py-3">
+        <header className="flex min-h-11 items-center justify-between gap-3 border-b border-hairline px-4 py-2">
           <div className="min-w-0">
-            {title !== undefined && <h2 className="text-[13px] font-semibold text-ink">{title}</h2>}
+            {title !== undefined && <h2 className="text-[13px] font-medium text-ink">{title}</h2>}
             {subtitle !== undefined && (
-              <p className="mt-0.5 text-[12px] text-ink-secondary">{subtitle}</p>
+              <p className="mt-px text-[11.5px] text-ink-muted">{subtitle}</p>
             )}
           </div>
           {actions !== undefined && (
@@ -48,10 +48,10 @@ export function Card({
 type ButtonVariant = "primary" | "default" | "ghost" | "danger";
 
 const BUTTON_VARIANTS: Readonly<Record<ButtonVariant, string>> = {
-  primary: "bg-accent text-accent-ink border-accent hover:opacity-90",
-  default: "bg-surface text-ink border-hairline hover:bg-raised",
+  primary: "bg-ink text-page border-ink hover:opacity-90",
+  default: "bg-raised text-ink border-hairline hover:border-axis",
   ghost: "bg-transparent text-ink-secondary border-transparent hover:bg-raised hover:text-ink",
-  danger: "bg-surface text-danger border-hairline hover:bg-raised",
+  danger: "bg-transparent text-danger border-hairline hover:bg-raised",
 };
 
 export function Button({
@@ -64,14 +64,94 @@ export function Button({
     <button
       type={type}
       className={cx(
-        "inline-flex h-8 items-center gap-1.5 rounded-sm border px-2.5 text-[13px] font-medium transition-colors",
+        "inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-[12.5px] font-medium transition-colors",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
-        "disabled:cursor-not-allowed disabled:opacity-50",
+        "disabled:cursor-not-allowed disabled:opacity-40",
         BUTTON_VARIANTS[variant],
         className,
       )}
       {...props}
     />
+  );
+}
+
+/** A square ghost button holding one icon; the label is for assistive tech and the tooltip. */
+export function IconButton({
+  label,
+  className,
+  type = "button",
+  children,
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { readonly label: string }) {
+  return (
+    <button
+      type={type}
+      title={label}
+      className={cx(
+        "inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-transparent text-ink-secondary transition-colors",
+        "hover:bg-raised hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
+        "disabled:cursor-not-allowed disabled:opacity-40",
+        className,
+      )}
+      {...props}
+    >
+      {children}
+      <span className="sr-only">{label}</span>
+    </button>
+  );
+}
+
+export interface SegmentedOption<T extends string> {
+  readonly value: T;
+  readonly label: ReactNode;
+}
+
+/**
+ * A row of short options where exactly one is active: the toolbar pill from
+ * the chart chrome. Options are real buttons, so each is reachable by name.
+ */
+export function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+  label,
+  className,
+}: {
+  readonly options: ReadonlyArray<SegmentedOption<T>>;
+  readonly value: T;
+  readonly onChange: (value: T) => void;
+  readonly label: string;
+  readonly className?: string;
+}) {
+  return (
+    <fieldset
+      className={cx(
+        "inline-flex h-8 shrink-0 items-center gap-0.5 rounded-md border border-hairline bg-page p-0.5",
+        className,
+      )}
+    >
+      <legend className="sr-only">{label}</legend>
+      {options.map((option) => {
+        const active = option.value === value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onChange(option.value)}
+            className={cx(
+              "inline-flex h-full items-center rounded-[6px] border px-2.5 text-[12px] font-medium transition-colors",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
+              active
+                ? "border-hairline bg-raised text-ink"
+                : "border-transparent text-ink-muted hover:text-ink",
+            )}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </fieldset>
   );
 }
 
@@ -96,10 +176,7 @@ export function FieldLabel({
   readonly htmlFor?: string;
 }) {
   return (
-    <label
-      htmlFor={htmlFor}
-      className="block text-[11px] font-medium uppercase tracking-wide text-ink-muted"
-    >
+    <label htmlFor={htmlFor} className="eyebrow block">
       {children}
     </label>
   );
@@ -117,7 +194,7 @@ export function Field({
   readonly className?: string;
 }) {
   return (
-    <div className={cx("flex flex-col gap-1", className)}>
+    <div className={cx("flex flex-col gap-1.5", className)}>
       <FieldLabel htmlFor={htmlFor}>{label}</FieldLabel>
       {children}
     </div>
@@ -134,7 +211,7 @@ export function EmptyState({
   readonly action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2 px-6 py-12 text-center">
+    <div className="flex flex-col items-center justify-center gap-2 px-6 py-14 text-center">
       <p className="text-[13px] font-medium text-ink">{title}</p>
       {hint !== undefined && <p className="max-w-md text-[12px] text-ink-secondary">{hint}</p>}
       {action !== undefined && <div className="mt-1">{action}</div>}
@@ -152,7 +229,7 @@ export function ErrorState({
   return (
     <div
       role="alert"
-      className="flex flex-col items-center justify-center gap-2 px-6 py-12 text-center"
+      className="flex flex-col items-center justify-center gap-2 px-6 py-14 text-center"
     >
       <p className="text-[13px] font-medium text-danger">Query failed</p>
       <p className="max-w-lg text-[12px] text-ink-secondary">{error.message}</p>
@@ -184,9 +261,9 @@ export function Badge({
   return (
     <span
       className={cx(
-        "inline-flex items-center rounded-sm border px-1.5 py-0.5 text-[11px] font-medium",
+        "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium",
         tone === "accent"
-          ? "border-accent/30 bg-accent/10 text-ink"
+          ? "border-accent/40 bg-accent/15 text-ink"
           : "border-hairline bg-raised text-ink-secondary",
       )}
     >

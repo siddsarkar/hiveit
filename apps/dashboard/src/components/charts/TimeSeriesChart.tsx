@@ -1,6 +1,6 @@
 "use client";
 
-import { type PointerEvent as ReactPointerEvent, useMemo, useState } from "react";
+import { type PointerEvent as ReactPointerEvent, useId, useMemo, useState } from "react";
 import { formatBucket, type Interval } from "../../lib/dates.ts";
 import { formatCompact, formatNumber } from "../../lib/format.ts";
 import {
@@ -22,7 +22,7 @@ export interface TimeSeries {
 }
 
 const MARGIN = { top: 12, right: 16, bottom: 26, left: 48 } as const;
-const HEIGHT = 240;
+const HEIGHT = 260;
 /** Roughly one label per 80px keeps the axis readable at any width. */
 const PIXELS_PER_TICK = 80;
 
@@ -39,6 +39,7 @@ export function TimeSeriesChart({
 }) {
   const { ref, width } = useChartSize();
   const [hover, setHover] = useState<number | null>(null);
+  const gradientId = useId();
 
   const plot = plotArea({ width, height: HEIGHT, ...MARGIN });
   const xs = useMemo(() => pointPositions(buckets.length, plot), [buckets.length, plot]);
@@ -83,6 +84,15 @@ export function TimeSeriesChart({
         className="touch-none select-none"
       >
         <title>{`${valueLabel} over time`}</title>
+        {singleSeries && (
+          <defs>
+            {/* The one place a gradient is allowed: inside a data mark, fading to the baseline. */}
+            <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor={seriesColor(0)} stopOpacity={CHART_MARKS.areaOpacity} />
+              <stop offset="1" stopColor={seriesColor(0)} stopOpacity={0} />
+            </linearGradient>
+          </defs>
+        )}
 
         {ticks.map((tick) => (
           <g key={tick}>
@@ -95,7 +105,7 @@ export function TimeSeriesChart({
               strokeWidth={1}
             />
             <text
-              x={plot.x - 8}
+              x={plot.x - 10}
               y={y(tick)}
               textAnchor="end"
               dominantBaseline="middle"
@@ -113,7 +123,7 @@ export function TimeSeriesChart({
             <text
               key={bucket}
               x={xs[index]}
-              y={plot.y + plot.height + 16}
+              y={plot.y + plot.height + 17}
               textAnchor={index === 0 ? "start" : index === buckets.length - 1 ? "end" : "middle"}
               fontSize={11}
               fill={CHART_INK.muted}
@@ -139,13 +149,7 @@ export function TimeSeriesChart({
           const color = seriesColor(index);
           return (
             <g key={one.label}>
-              {singleSeries && (
-                <path
-                  d={areaPath(xs, ys, baseline)}
-                  fill={color}
-                  opacity={CHART_MARKS.areaOpacity}
-                />
-              )}
+              {singleSeries && <path d={areaPath(xs, ys, baseline)} fill={`url(#${gradientId})`} />}
               <path
                 d={linePath(xs, ys)}
                 fill="none"

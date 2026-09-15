@@ -62,7 +62,7 @@ export default function OverviewPage() {
       />
 
       {names.isSuccess && (names.data?.events.length ?? 0) === 0 ? (
-        <div className="p-6">
+        <div className="p-4">
           <Card>
             <EmptyState
               title="No events yet"
@@ -82,8 +82,8 @@ export default function OverviewPage() {
           </Card>
         </div>
       ) : (
-        <div className="flex flex-col gap-4 p-6">
-          <div className="grid gap-4 sm:grid-cols-3">
+        <div className="flex flex-col gap-3 p-4">
+          <div className="grid gap-3 sm:grid-cols-3">
             <StatTile
               label="Events"
               value={totalEvents}

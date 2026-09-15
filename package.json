@@ -25,6 +25,7 @@
     "test:integration": "turbo run test:integration",
     "check": "pnpm lint && pnpm typecheck && pnpm gate:migrations && pnpm test && pnpm build && pnpm test:bundle",
     "smoke": "node scripts/smoke.mjs",
+    "seed:demo": "node scripts/seed-demo.mjs",
     "prepare": "husky",
     "test:bundle": "turbo run test:bundle",
     "gate:migrations": "node tooling/gate/src/cli.ts migrations",

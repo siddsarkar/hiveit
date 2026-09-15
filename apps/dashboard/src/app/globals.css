@@ -1,89 +1,64 @@
 @import "tailwindcss";
 
 /*
- * Tokens. Light values live on :root; dark values are defined twice so the
- * OS setting applies unless the page was stamped with an explicit theme, and
- * an explicit dark stamp wins over an OS light setting.
+ * Tokens. The dashboard is designed dark: the root holds the dark values and
+ * light is an explicit opt-in stamped on <html data-theme="light">. Grays lean
+ * cool (blue) throughout; saturated color is reserved for data marks.
  */
 :root {
-  color-scheme: light;
-  --page: #f9f9f7;
-  --surface: #fcfcfb;
-  --surface-raised: #f3f3f0;
-  --ink: #0b0b0b;
-  --ink-secondary: #52514e;
-  --ink-muted: #898781;
-  --hairline: #e1e0d9;
-  --axis: #c3c2b7;
-  --accent: #2a78d6;
-  --accent-ink: #ffffff;
-  --success-text: #006300;
-  --danger: #d03b3b;
-  --series-1: #2a78d6;
-  --series-2: #eb6834;
-  --series-3: #1baf7a;
-  --series-4: #eda100;
-  --series-5: #e87ba4;
-  --series-6: #008300;
-  --series-7: #4a3aa7;
-  --series-8: #e34948;
-  --ramp-100: #cde2fb;
-  --ramp-200: #9ec5f4;
-  --ramp-300: #6da7ec;
-  --ramp-400: #3987e5;
-  --ramp-500: #256abf;
-  --ramp-600: #184f95;
-  --ramp-700: #0d366b;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --page: #0d0d0d;
-    --surface: #1a1a19;
-    --surface-raised: #232322;
-    --ink: #ffffff;
-    --ink-secondary: #c3c2b7;
-    --ink-muted: #898781;
-    --hairline: #2c2c2a;
-    --axis: #383835;
-    --accent: #3987e5;
-    --accent-ink: #ffffff;
-    --success-text: #0ca30c;
-    --danger: #e66767;
-    --series-1: #3987e5;
-    --series-2: #d95926;
-    --series-3: #199e70;
-    --series-4: #c98500;
-    --series-5: #d55181;
-    --series-6: #008300;
-    --series-7: #9085e9;
-    --series-8: #e66767;
-  }
-}
-
-:root[data-theme="dark"] {
   color-scheme: dark;
-  --page: #0d0d0d;
-  --surface: #1a1a19;
-  --surface-raised: #232322;
-  --ink: #ffffff;
-  --ink-secondary: #c3c2b7;
-  --ink-muted: #898781;
-  --hairline: #2c2c2a;
-  --axis: #383835;
-  --accent: #3987e5;
+  --page: #0b0d17;
+  --surface: #10131f;
+  --surface-raised: #171b2b;
+  --ink: #f2f3f8;
+  --ink-secondary: #a4a9bd;
+  --ink-muted: #6b7089;
+  --hairline: #1f2335;
+  --axis: #2a2f45;
+  --accent: #7c4dff;
   --accent-ink: #ffffff;
-  --success-text: #0ca30c;
-  --danger: #e66767;
-  --series-1: #3987e5;
-  --series-2: #d95926;
-  --series-3: #199e70;
-  --series-4: #c98500;
-  --series-5: #d55181;
-  --series-6: #008300;
-  --series-7: #9085e9;
-  --series-8: #e66767;
+  --success-text: #3ddc97;
+  --danger: #ff6b7a;
+  --series-1: #7c4dff;
+  --series-2: #22f59a;
+  --series-3: #ff3d8a;
+  --series-4: #4dd8ff;
+  --series-5: #f5a623;
+  --series-6: #4c7bff;
+  --series-7: #ff7a3d;
+  --series-8: #b8f04d;
+  /* Single-hue sequential ramp, dim to bright. Theme-invariant: see rampInk() in theme.ts. */
+  --ramp-100: #241b52;
+  --ramp-200: #33267a;
+  --ramp-300: #4633a3;
+  --ramp-400: #5d47cf;
+  --ramp-500: #7c66ea;
+  --ramp-600: #9d8cf5;
+  --ramp-700: #c3b8fb;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --page: #f4f5f9;
+  --surface: #ffffff;
+  --surface-raised: #eceef5;
+  --ink: #0b0d17;
+  --ink-secondary: #4b5068;
+  --ink-muted: #7a7f98;
+  --hairline: #e1e4ee;
+  --axis: #cfd3e2;
+  --accent: #6a3df0;
+  --accent-ink: #ffffff;
+  --success-text: #0f9a62;
+  --danger: #d8344a;
+  --series-1: #6a3df0;
+  --series-2: #0fa86a;
+  --series-3: #e0246f;
+  --series-4: #0e9ad1;
+  --series-5: #d98d00;
+  --series-6: #3560e0;
+  --series-7: #e8611f;
+  --series-8: #7ab516;
 }
 
 @theme inline {
@@ -99,10 +74,11 @@
   --color-accent-ink: var(--accent-ink);
   --color-success: var(--success-text);
   --color-danger: var(--danger);
-  --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: var(--font-outfit), "Outfit", "Segoe UI", system-ui, sans-serif;
   --font-mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, monospace;
-  --radius-sm: 4px;
-  --radius-md: 6px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
 }
 
 html,
@@ -120,9 +96,20 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Native controls in the chart chrome. */
+/* Small uppercase label above a control or a value. */
+.eyebrow {
+  @apply text-[10.5px] font-medium uppercase tracking-[0.08em] text-ink-muted;
+}
+
+/* Native controls in the chart chrome: one step darker than the panel they sit on. */
 .control {
-  @apply h-8 rounded-sm border border-hairline bg-surface px-2 text-[13px] text-ink outline-none;
+  @apply h-8 rounded-md border border-hairline bg-page px-2.5 text-[13px] text-ink outline-none transition-colors;
+}
+.control::placeholder {
+  color: var(--ink-muted);
+}
+.control:hover {
+  border-color: var(--axis);
 }
 .control:focus-visible {
   @apply border-accent ring-2 ring-accent/25;

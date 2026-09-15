@@ -16,7 +16,8 @@ describe("rampInk", () => {
     for (let step = 0; step < SEQUENTIAL_RAMP.length; step += 1) {
       expect(rampInk(step)).toMatch(/^#[0-9a-f]{6}$/);
     }
-    expect(rampInk(0)).toBe("#0b0b0b");
-    expect(rampInk(SEQUENTIAL_RAMP.length - 1)).toBe("#ffffff");
+    // The ramp runs dim to bright: white ink on the dim end, near-black on the bright end.
+    expect(rampInk(0)).toBe("#ffffff");
+    expect(rampInk(SEQUENTIAL_RAMP.length - 1)).toBe("#0b0d17");
   });
 });
