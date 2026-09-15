@@ -1,6 +1,6 @@
 "use client";
 
-import { type PointerEvent as ReactPointerEvent, useId, useMemo, useState } from "react";
+import { type PointerEvent as ReactPointerEvent, useMemo, useState } from "react";
 import { formatBucket, type Interval } from "../../lib/dates.ts";
 import { formatCompact, formatNumber } from "../../lib/format.ts";
 import {
@@ -39,7 +39,6 @@ export function TimeSeriesChart({
 }) {
   const { ref, width } = useChartSize();
   const [hover, setHover] = useState<number | null>(null);
-  const gradientId = useId();
 
   const plot = plotArea({ width, height: HEIGHT, ...MARGIN });
   const xs = useMemo(() => pointPositions(buckets.length, plot), [buckets.length, plot]);
@@ -84,18 +83,10 @@ export function TimeSeriesChart({
         className="touch-none select-none"
       >
         <title>{`${valueLabel} over time`}</title>
-        {singleSeries && (
-          <defs>
-            {/* The one place a gradient is allowed: inside a data mark, fading to the baseline. */}
-            <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor={seriesColor(0)} stopOpacity={CHART_MARKS.areaOpacity} />
-              <stop offset="1" stopColor={seriesColor(0)} stopOpacity={0} />
-            </linearGradient>
-          </defs>
-        )}
 
         {ticks.map((tick) => (
           <g key={tick}>
+            {/* Dashed guides, as in the reference; the baseline alone is solid. */}
             <line
               x1={plot.x}
               x2={plot.x + plot.width}
@@ -103,6 +94,7 @@ export function TimeSeriesChart({
               y2={y(tick)}
               stroke={tick === 0 ? CHART_INK.axis : CHART_INK.grid}
               strokeWidth={1}
+              strokeDasharray={tick === 0 ? undefined : "3 5"}
             />
             <text
               x={plot.x - 10}
@@ -149,7 +141,13 @@ export function TimeSeriesChart({
           const color = seriesColor(index);
           return (
             <g key={one.label}>
-              {singleSeries && <path d={areaPath(xs, ys, baseline)} fill={`url(#${gradientId})`} />}
+              {singleSeries && (
+                <path
+                  d={areaPath(xs, ys, baseline)}
+                  fill={color}
+                  opacity={CHART_MARKS.areaOpacity}
+                />
+              )}
               <path
                 d={linePath(xs, ys)}
                 fill="none"

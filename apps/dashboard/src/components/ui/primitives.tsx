@@ -1,17 +1,12 @@
 "use client";
 
-import type {
-  ButtonHTMLAttributes,
-  InputHTMLAttributes,
-  ReactNode,
-  SelectHTMLAttributes,
-} from "react";
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
 
 export function cx(...values: Array<string | false | null | undefined>): string {
   return values.filter(Boolean).join(" ");
 }
 
-/** A titled surface. Everything on a page sits in one of these. */
+/** A titled surface. Everything on a page sits in one of these: a tone, never an outline. */
 export function Card({
   title,
   subtitle,
@@ -26,17 +21,17 @@ export function Card({
   readonly className?: string;
 }) {
   return (
-    <section className={cx("rounded-lg border border-hairline bg-surface", className)}>
+    <section className={cx("rounded-lg bg-surface", className)}>
       {(title !== undefined || actions !== undefined) && (
-        <header className="flex min-h-11 items-center justify-between gap-3 border-b border-hairline px-4 py-2">
+        <header className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pt-4 pb-2">
           <div className="min-w-0">
-            {title !== undefined && <h2 className="text-[13px] font-medium text-ink">{title}</h2>}
+            {title !== undefined && <h2 className="text-[14px] font-medium text-ink">{title}</h2>}
             {subtitle !== undefined && (
-              <p className="mt-px text-[11.5px] text-ink-muted">{subtitle}</p>
+              <p className="mt-0.5 text-[12px] text-ink-muted">{subtitle}</p>
             )}
           </div>
           {actions !== undefined && (
-            <div className="flex shrink-0 items-center gap-2">{actions}</div>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>
           )}
         </header>
       )}
@@ -48,10 +43,10 @@ export function Card({
 type ButtonVariant = "primary" | "default" | "ghost" | "danger";
 
 const BUTTON_VARIANTS: Readonly<Record<ButtonVariant, string>> = {
-  primary: "bg-ink text-page border-ink hover:opacity-90",
-  default: "bg-raised text-ink border-hairline hover:border-axis",
-  ghost: "bg-transparent text-ink-secondary border-transparent hover:bg-raised hover:text-ink",
-  danger: "bg-transparent text-danger border-hairline hover:bg-raised",
+  primary: "bg-ink text-page hover:opacity-90",
+  default: "bg-raised text-ink hover:bg-overlay",
+  ghost: "bg-transparent text-ink-secondary hover:bg-raised hover:text-ink",
+  danger: "bg-transparent text-danger hover:bg-raised",
 };
 
 export function Button({
@@ -64,8 +59,8 @@ export function Button({
     <button
       type={type}
       className={cx(
-        "inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-[12.5px] font-medium transition-colors",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
+        "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md px-3.5 text-[13px] font-medium transition-colors",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
         "disabled:cursor-not-allowed disabled:opacity-40",
         BUTTON_VARIANTS[variant],
         className,
@@ -88,8 +83,8 @@ export function IconButton({
       type={type}
       title={label}
       className={cx(
-        "inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-transparent text-ink-secondary transition-colors",
-        "hover:bg-raised hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
+        "inline-flex size-9 shrink-0 items-center justify-center rounded-md text-ink-secondary transition-colors",
+        "hover:bg-raised hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
         "disabled:cursor-not-allowed disabled:opacity-40",
         className,
       )}
@@ -126,7 +121,7 @@ export function Segmented<T extends string>({
   return (
     <fieldset
       className={cx(
-        "inline-flex h-8 shrink-0 items-center gap-0.5 rounded-md border border-hairline bg-page p-0.5",
+        "inline-flex h-9 shrink-0 items-center gap-0.5 rounded-md bg-raised p-1",
         className,
       )}
     >
@@ -140,11 +135,9 @@ export function Segmented<T extends string>({
             aria-pressed={active}
             onClick={() => onChange(option.value)}
             className={cx(
-              "inline-flex h-full items-center rounded-[6px] border px-2.5 text-[12px] font-medium transition-colors",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
-              active
-                ? "border-hairline bg-raised text-ink"
-                : "border-transparent text-ink-muted hover:text-ink",
+              "inline-flex h-full items-center rounded-[6px] px-3 text-[12.5px] font-medium transition-colors",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+              active ? "bg-surface text-ink" : "text-ink-muted hover:text-ink",
             )}
           >
             {option.label}
@@ -157,14 +150,6 @@ export function Segmented<T extends string>({
 
 export function TextInput({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={cx("control w-full", className)} {...props} />;
-}
-
-export function Select({ className, children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return (
-    <select className={cx("control", className)} {...props}>
-      {children}
-    </select>
-  );
 }
 
 /** Small uppercase label above a control or a value. */
@@ -194,7 +179,7 @@ export function Field({
   readonly className?: string;
 }) {
   return (
-    <div className={cx("flex flex-col gap-1.5", className)}>
+    <div className={cx("flex min-w-0 flex-col gap-1.5", className)}>
       <FieldLabel htmlFor={htmlFor}>{label}</FieldLabel>
       {children}
     </div>
@@ -211,10 +196,10 @@ export function EmptyState({
   readonly action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2 px-6 py-14 text-center">
+    <div className="flex flex-col items-center justify-center gap-2 px-6 py-16 text-center">
       <p className="text-[13px] font-medium text-ink">{title}</p>
       {hint !== undefined && <p className="max-w-md text-[12px] text-ink-secondary">{hint}</p>}
-      {action !== undefined && <div className="mt-1">{action}</div>}
+      {action !== undefined && <div className="mt-2">{action}</div>}
     </div>
   );
 }
@@ -229,12 +214,12 @@ export function ErrorState({
   return (
     <div
       role="alert"
-      className="flex flex-col items-center justify-center gap-2 px-6 py-14 text-center"
+      className="flex flex-col items-center justify-center gap-2 px-6 py-16 text-center"
     >
       <p className="text-[13px] font-medium text-danger">Query failed</p>
       <p className="max-w-lg text-[12px] text-ink-secondary">{error.message}</p>
       {onRetry !== undefined && (
-        <Button className="mt-1" onClick={onRetry}>
+        <Button className="mt-2" onClick={onRetry}>
           Try again
         </Button>
       )}
@@ -256,18 +241,28 @@ export function Badge({
   tone = "muted",
 }: {
   readonly children: ReactNode;
-  readonly tone?: "muted" | "accent";
+  readonly tone?: "muted" | "accent" | "success" | "danger";
 }) {
   return (
     <span
       className={cx(
-        "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium",
-        tone === "accent"
-          ? "border-accent/40 bg-accent/15 text-ink"
-          : "border-hairline bg-raised text-ink-secondary",
+        "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium",
+        tone === "accent" && "bg-accent-soft text-accent",
+        tone === "muted" && "bg-raised text-ink-secondary",
+        tone === "success" && "bg-success/15 text-success",
+        tone === "danger" && "bg-danger/15 text-danger",
       )}
     >
       {children}
     </span>
+  );
+}
+
+/** A keyboard hint, as in the search box's "/" shortcut. */
+export function Kbd({ children }: { readonly children: ReactNode }) {
+  return (
+    <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded-[5px] bg-overlay px-1.5 font-mono text-[10.5px] text-ink-muted">
+      {children}
+    </kbd>
   );
 }

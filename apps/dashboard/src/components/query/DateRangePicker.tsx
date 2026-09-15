@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   DATE_PRESETS,
   type DatePreset,
@@ -11,12 +11,13 @@ import {
   rangeFromDateInputs,
   toDateInput,
 } from "../../lib/dates.ts";
-import { CheckIcon } from "../shell/icons.tsx";
+import { CalendarIcon, CheckIcon, ChevronDownIcon } from "../shell/icons.tsx";
+import { Popover, useDismiss } from "../ui/Dropdown.tsx";
 import { Button, cx, TextInput } from "../ui/primitives.tsx";
 
 /**
  * Presets as rows, because nobody fights a calendar for "last 30 days";
- * the custom range sits behind a hairline in the footer.
+ * the custom range sits beneath them.
  */
 export function DateRangePicker({
   value,
@@ -31,28 +32,7 @@ export function DateRangePicker({
   const [customError, setCustomError] = useState<string | null>(null);
   const container = useRef<HTMLDivElement | null>(null);
   const selected = matchPreset(value);
-
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    function onDocumentPointerDown(event: PointerEvent): void {
-      if (container.current !== null && !container.current.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    }
-    function onKeyDown(event: KeyboardEvent): void {
-      if (event.key === "Escape") {
-        setOpen(false);
-      }
-    }
-    document.addEventListener("pointerdown", onDocumentPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onDocumentPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
+  useDismiss(container, open, () => setOpen(false));
 
   function choosePreset(preset: DatePreset): void {
     onChange(presetRange(preset));
@@ -78,62 +58,56 @@ export function DateRangePicker({
   return (
     <div ref={container} className="relative">
       <Button aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen((prev) => !prev)}>
-        <span className="text-ink-muted">Range</span>
-        <span className="font-medium">{label}</span>
+        <CalendarIcon size={15} className="text-ink-muted" />
+        <span>{label}</span>
+        <ChevronDownIcon size={14} className="text-ink-muted" />
       </Button>
-      {open && (
-        <div
-          role="dialog"
-          aria-label="Date range"
-          className="absolute right-0 top-9 z-20 w-64 rounded-lg border border-hairline bg-raised py-1"
-        >
-          <ul>
-            {DATE_PRESETS.map((preset) => (
-              <li key={preset}>
-                <button
-                  type="button"
-                  onClick={() => choosePreset(preset)}
-                  className={cx(
-                    "flex w-full items-center justify-between px-3 py-1.5 text-left text-[13px] transition-colors hover:bg-surface",
-                    selected === preset ? "font-medium text-ink" : "text-ink-secondary",
-                  )}
-                >
-                  {PRESET_LABELS[preset]}
-                  {selected === preset && <CheckIcon size={14} className="text-accent" />}
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-1 border-t border-hairline px-3 pb-3 pt-2">
-            <p className="eyebrow">Custom</p>
-            <div className="mt-1.5 flex items-center gap-1.5">
-              <TextInput
-                type="date"
-                aria-label="Start date"
-                value={customFrom}
-                onChange={(event) => setCustomFrom(event.target.value)}
-              />
-              <span aria-hidden className="text-ink-muted">
-                –
-              </span>
-              <TextInput
-                type="date"
-                aria-label="End date"
-                value={customTo}
-                onChange={(event) => setCustomTo(event.target.value)}
-              />
-            </div>
-            {customError !== null && (
-              <p role="alert" className="mt-1 text-[11px] text-danger">
-                {customError}
-              </p>
-            )}
-            <Button variant="primary" className="mt-2 w-full justify-center" onClick={applyCustom}>
-              Apply
-            </Button>
+      <Popover open={open} align="end" width={264} role="dialog" aria-label="Date range">
+        <ul>
+          {DATE_PRESETS.map((preset) => (
+            <li key={preset}>
+              <button
+                type="button"
+                onClick={() => choosePreset(preset)}
+                className={cx(
+                  "flex w-full items-center justify-between px-3 py-2 text-left text-[13px] transition-colors hover:bg-raised",
+                  selected === preset ? "font-medium text-ink" : "text-ink-secondary",
+                )}
+              >
+                {PRESET_LABELS[preset]}
+                {selected === preset && <CheckIcon size={15} className="text-accent" />}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-1.5 px-3 pt-2 pb-2">
+          <p className="eyebrow">Custom</p>
+          <div className="mt-2 grid grid-cols-2 gap-1.5">
+            <TextInput
+              type="date"
+              aria-label="Start date"
+              className="px-2 text-[12px]"
+              value={customFrom}
+              onChange={(event) => setCustomFrom(event.target.value)}
+            />
+            <TextInput
+              type="date"
+              aria-label="End date"
+              className="px-2 text-[12px]"
+              value={customTo}
+              onChange={(event) => setCustomTo(event.target.value)}
+            />
           </div>
+          {customError !== null && (
+            <p role="alert" className="mt-1.5 text-[11px] text-danger">
+              {customError}
+            </p>
+          )}
+          <Button variant="primary" className="mt-2 w-full justify-center" onClick={applyCustom}>
+            Apply
+          </Button>
         </div>
-      )}
+      </Popover>
     </div>
   );
 }

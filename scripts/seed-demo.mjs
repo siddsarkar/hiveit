@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // Seeds a running hiveit instance with a realistic month of product analytics:
-//   HIVEIT_ADMIN_TOKEN=... node scripts/seed-demo.mjs [http://localhost:3000] [--name "Acme Store"] [--days 30]
+//   HIVEIT_ADMIN_TOKEN=... node scripts/seed-demo.mjs [http://localhost:3000] [--name "Acme Store"] [--days 30] [--reports-only]
 // Creates the project if it does not exist (otherwise issues it a fresh write key)
 // and ingests a deterministic stream of events: landing, browsing, signup, trial,
 // checkout, purchase, invites, upgrades and churn-shaped return visits, with
-// $identify events so persons are real. Safe to re-run: every run adds a new
-// month, so run it once per project.
+// $identify events so persons are real, plus a set of saved reports. Safe to
+// re-run: every run adds a new month (and another set of reports), so run it
+// once per project.
 
 import { randomUUID } from "node:crypto";
 
@@ -18,6 +19,7 @@ const baseUrl =
   args.find((arg) => arg.startsWith("http")) ?? process.env.HIVEIT_URL ?? "http://localhost:3000";
 const projectName = flag("--name", "Acme Store");
 const days = Number(flag("--days", "30"));
+const reportsOnly = args.includes("--reports-only");
 const adminToken = process.env.HIVEIT_ADMIN_TOKEN;
 if (!adminToken) {
   console.error("HIVEIT_ADMIN_TOKEN is not set");
@@ -267,7 +269,7 @@ if (project === undefined) {
 
 const CHUNK = 400;
 let accepted = 0;
-for (let index = 0; index < batch.length; index += CHUNK) {
+for (let index = 0; index < (reportsOnly ? 0 : batch.length); index += CHUNK) {
   const response = await request("/e", {
     method: "POST",
     token: writeKey,
@@ -283,7 +285,155 @@ for (let index = 0; index < batch.length; index += CHUNK) {
 const people = new Set(batch.map((event) => event.distinct_id)).size;
 const signups = batch.filter((event) => event.event === "signup").length;
 const purchases = batch.filter((event) => event.event === "purchase").length;
-console.log(
-  `seed: ${accepted} events over ${days} days, ${people} distinct ids, ${signups} signups, ${purchases} purchases`,
-);
+if (reportsOnly) {
+  console.log("seed: --reports-only, no events ingested");
+} else {
+  console.log(
+    `seed: ${accepted} events over ${days} days, ${people} distinct ids, ${signups} signups, ${purchases} purchases`,
+  );
+}
+// Saved reports: the questions a team running this product would actually keep.
+const rangeDays = (n) => ({
+  from: new Date(now - n * DAY_MS).toISOString(),
+  to: new Date(now).toISOString(),
+});
+const REPORTS = [
+  {
+    kind: "insights",
+    name: "Signups by source",
+    spec: {
+      events: [{ name: "signup" }],
+      date_range: rangeDays(30),
+      interval: "day",
+      measure: "total",
+      breakdown: { property: "source", limit: 8 },
+      filters: [],
+    },
+  },
+  {
+    kind: "insights",
+    name: "Weekly active users",
+    spec: {
+      events: [{ name: "feature_used" }],
+      date_range: rangeDays(90),
+      interval: "week",
+      measure: "unique_users",
+      filters: [],
+    },
+  },
+  {
+    kind: "insights",
+    name: "Pricing page traffic",
+    spec: {
+      events: [{ name: "page_view" }],
+      date_range: rangeDays(30),
+      interval: "day",
+      measure: "total",
+      filters: [{ property: "path", operator: "eq", value: "/pricing" }],
+    },
+  },
+  {
+    kind: "insights",
+    name: "Mobile vs desktop signups",
+    spec: {
+      events: [{ name: "signup" }],
+      date_range: rangeDays(30),
+      interval: "day",
+      measure: "total",
+      breakdown: { property: "device", limit: 3 },
+      filters: [],
+    },
+  },
+  {
+    kind: "insights",
+    name: "Revenue events by plan",
+    spec: {
+      events: [{ name: "purchase" }],
+      date_range: rangeDays(30),
+      interval: "week",
+      measure: "total",
+      breakdown: { property: "plan", limit: 3 },
+      filters: [],
+    },
+  },
+  {
+    kind: "funnel",
+    name: "Visit → signup → purchase (7d)",
+    spec: {
+      steps: [
+        { name: "page_view", filters: [] },
+        { name: "signup", filters: [] },
+        { name: "purchase", filters: [] },
+      ],
+      date_range: rangeDays(30),
+      conversion_window: { value: 7, unit: "day" },
+    },
+  },
+  {
+    kind: "funnel",
+    name: "Checkout drop-off (24h)",
+    spec: {
+      steps: [
+        { name: "checkout_started", filters: [] },
+        { name: "purchase", filters: [] },
+      ],
+      date_range: rangeDays(30),
+      conversion_window: { value: 24, unit: "hour" },
+    },
+  },
+  {
+    kind: "funnel",
+    name: "Paid signups from Google Ads",
+    spec: {
+      steps: [
+        { name: "signup", filters: [{ property: "source", operator: "eq", value: "google_ads" }] },
+        { name: "purchase", filters: [] },
+      ],
+      date_range: rangeDays(30),
+      conversion_window: { value: 14, unit: "day" },
+    },
+  },
+  {
+    kind: "retention",
+    name: "Signup cohorts, weekly return",
+    spec: {
+      start_event: { name: "signup", filters: [] },
+      return_event: { name: "feature_used", filters: [] },
+      date_range: rangeDays(60),
+      interval: "week",
+      periods: 6,
+    },
+  },
+  {
+    kind: "retention",
+    name: "Daily stickiness after first visit",
+    spec: {
+      start_event: { name: "session_start", filters: [] },
+      date_range: rangeDays(21),
+      interval: "day",
+      periods: 7,
+    },
+  },
+];
+let savedReports = 0;
+for (const report of REPORTS) {
+  const response = await fetch(new URL("/api/v1/reports", baseUrl), {
+    method: "POST",
+    headers: {
+      accept: "application/json",
+      "content-type": "application/json",
+      authorization: `Bearer ${adminToken}`,
+      "x-hiveit-project": project.id,
+    },
+    body: JSON.stringify(report),
+  });
+  if (response.status !== 201) {
+    console.error(
+      `seed: report "${report.name}" returned ${response.status}: ${await response.text()}`,
+    );
+    process.exit(1);
+  }
+  savedReports += 1;
+}
+console.log(`seed: ${savedReports} saved reports`);
 console.log("seed: OK (events become queryable within a few seconds)");

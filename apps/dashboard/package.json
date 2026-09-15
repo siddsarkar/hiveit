@@ -16,7 +16,8 @@
     "@tanstack/react-query": "^5.102.8",
     "next": "^16.3.4",
     "react": "^19.2.8",
-    "react-dom": "^19.2.8"
+    "react-dom": "^19.2.8",
+    "reicon-react": "^1.2.5"
   },
   "devDependencies": {
     "@hiveit/express": "workspace:*",

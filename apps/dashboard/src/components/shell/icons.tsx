@@ -1,151 +1,81 @@
-import type { ReactNode, SVGProps } from "react";
+"use client";
 
-type IconProps = Omit<SVGProps<SVGSVGElement>, "children"> & { readonly size?: number };
+import type { ComponentProps, ComponentType } from "react";
+import { Activity as ReiconEventsIcon } from "reicon-react/icons/Activity";
+import { ArrowLeft as ReiconArrowLeftIcon } from "reicon-react/icons/ArrowLeft";
+import { ArrowRight as ReiconArrowRightIcon } from "reicon-react/icons/ArrowRight";
+import { Bookmark as ReiconReportsIcon } from "reicon-react/icons/Bookmark";
+import { Calendar as ReiconCalendarIcon } from "reicon-react/icons/Calendar";
+import { ChartLine as ReiconTrendsIcon } from "reicon-react/icons/ChartLine";
+import { Check as ReiconCheckIcon } from "reicon-react/icons/Check";
+import { ChevronDown as ReiconChevronDownIcon } from "reicon-react/icons/ChevronDown";
+import { ChevronExpandY as ReiconChevronUpDownIcon } from "reicon-react/icons/ChevronExpandY";
+import { ChevronRight as ReiconChevronRightIcon } from "reicon-react/icons/ChevronRight";
+import { Copy as ReiconCopyIcon } from "reicon-react/icons/Copy";
+import { Filter as ReiconFunnelIcon } from "reicon-react/icons/Filter";
+import { Grid2 as ReiconOverviewIcon } from "reicon-react/icons/Grid2";
+import { Home as ReiconHomeIcon } from "reicon-react/icons/Home";
+import { Key as ReiconKeyIcon } from "reicon-react/icons/Key";
+import { Layers as ReiconRetentionIcon } from "reicon-react/icons/Layers";
+import { Lightning as ReiconActivityIcon } from "reicon-react/icons/Lightning";
+import { Logout as ReiconSignOutIcon } from "reicon-react/icons/Logout";
+import { Menu as ReiconMenuIcon } from "reicon-react/icons/Menu";
+import { Moon as ReiconMoonIcon } from "reicon-react/icons/Moon";
+import { Palette as ReiconAppearanceIcon } from "reicon-react/icons/Palette";
+import { Plus as ReiconPlusIcon } from "reicon-react/icons/Plus";
+import { Refresh as ReiconRefreshIcon } from "reicon-react/icons/Refresh";
+import { Search as ReiconSearchIcon } from "reicon-react/icons/Search";
+import { Settings as ReiconSettingsIcon } from "reicon-react/icons/Settings";
+import { Sun as ReiconSunIcon } from "reicon-react/icons/Sun";
+import { Trash as ReiconTrashIcon } from "reicon-react/icons/Trash";
+import { TrendDown as ReiconTrendDownIcon } from "reicon-react/icons/TrendDown";
+import { TrendUp as ReiconTrendUpIcon } from "reicon-react/icons/TrendUp";
+import { Users as ReiconUsersIcon } from "reicon-react/icons/Users";
+import { X as ReiconCloseIcon } from "reicon-react/icons/X";
 
-/** One stroke weight, one grid: every icon in the chrome is a 20-unit line drawing. */
-function Icon({ size = 18, children, ...props }: IconProps & { readonly children: ReactNode }) {
-  return (
-    <svg
-      viewBox="0 0 20 20"
-      width={size}
-      height={size}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.5}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-      focusable="false"
-      {...props}
-    >
-      {children}
-    </svg>
-  );
+/**
+ * The dashboard's icon vocabulary, drawn from Reicon (reicon.dev, MIT). One
+ * name per meaning so the chrome stays consistent; per-icon imports keep the
+ * bundle to the handful actually used. Every icon here is decorative: the
+ * text beside it (or an sr-only label) carries the meaning, so the SVG is
+ * hidden from assistive tech unless a caller says otherwise.
+ */
+type IconProps = ComponentProps<"svg"> & { readonly size?: number | string };
+
+function decorative(Icon: ComponentType<IconProps>): ComponentType<IconProps> {
+  const Decorative = (props: IconProps) => <Icon aria-hidden focusable="false" {...props} />;
+  Decorative.displayName = Icon.displayName ?? "Icon";
+  return Decorative;
 }
 
-export function OverviewIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <rect x="3" y="3" width="6" height="6" rx="1.5" />
-      <rect x="11" y="3" width="6" height="6" rx="1.5" />
-      <rect x="3" y="11" width="6" height="6" rx="1.5" />
-      <rect x="11" y="11" width="6" height="6" rx="1.5" />
-    </Icon>
-  );
-}
-
-export function TrendsIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <path d="M3 16V4M3 16h14" />
-      <path d="M6 12l3.5-4 3 2.5L17 5" />
-    </Icon>
-  );
-}
-
-export function FunnelIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <path d="M3.5 4h13l-5 6v5.5l-3 1.5v-7z" />
-    </Icon>
-  );
-}
-
-export function RetentionIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <rect x="3" y="3" width="14" height="14" rx="2" />
-      <path d="M3 8h14M8 3v14M13 8v9" />
-    </Icon>
-  );
-}
-
-export function EventsIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <path d="M2.5 10h3l2-5.5 3 11 2.5-7.5 1.5 2h3" />
-    </Icon>
-  );
-}
-
-export function ReportsIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <path d="M5.5 3h9v14l-4.5-3-4.5 3z" />
-    </Icon>
-  );
-}
-
-export function SunIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <circle cx="10" cy="10" r="3.25" />
-      <path d="M10 2.5v1.75M10 15.75v1.75M2.5 10h1.75M15.75 10h1.75M4.7 4.7l1.25 1.25M14.05 14.05l1.25 1.25M4.7 15.3l1.25-1.25M14.05 5.95l1.25-1.25" />
-    </Icon>
-  );
-}
-
-export function MoonIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <path d="M16.5 12.2A7 7 0 0 1 7.8 3.5a7 7 0 1 0 8.7 8.7z" />
-    </Icon>
-  );
-}
-
-export function SignOutIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <path d="M8 3.5H5a1.5 1.5 0 0 0-1.5 1.5v10A1.5 1.5 0 0 0 5 16.5h3" />
-      <path d="M12.5 6.5 16 10l-3.5 3.5M16 10H8" />
-    </Icon>
-  );
-}
-
-export function ChevronUpDownIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <path d="M6.5 8 10 4.5 13.5 8M6.5 12l3.5 3.5 3.5-3.5" />
-    </Icon>
-  );
-}
-
-export function PlusIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <path d="M10 4v12M4 10h12" />
-    </Icon>
-  );
-}
-
-export function CloseIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <path d="M5 5l10 10M15 5 5 15" />
-    </Icon>
-  );
-}
-
-export function CheckIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <path d="M4 10.5 8 14.5 16 6" />
-    </Icon>
-  );
-}
-
-export function ArrowLeftIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <path d="M16 10H4M8.5 5.5 4 10l4.5 4.5" />
-    </Icon>
-  );
-}
-
-export function ArrowRightIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <path d="M4 10h12M11.5 5.5 16 10l-4.5 4.5" />
-    </Icon>
-  );
-}
+export const EventsIcon = decorative(ReiconEventsIcon);
+export const ArrowLeftIcon = decorative(ReiconArrowLeftIcon);
+export const ArrowRightIcon = decorative(ReiconArrowRightIcon);
+export const ReportsIcon = decorative(ReiconReportsIcon);
+export const CalendarIcon = decorative(ReiconCalendarIcon);
+export const TrendsIcon = decorative(ReiconTrendsIcon);
+export const CheckIcon = decorative(ReiconCheckIcon);
+export const ChevronDownIcon = decorative(ReiconChevronDownIcon);
+export const ChevronUpDownIcon = decorative(ReiconChevronUpDownIcon);
+export const ChevronRightIcon = decorative(ReiconChevronRightIcon);
+export const CopyIcon = decorative(ReiconCopyIcon);
+export const FunnelIcon = decorative(ReiconFunnelIcon);
+export const OverviewIcon = decorative(ReiconOverviewIcon);
+export const HomeIcon = decorative(ReiconHomeIcon);
+export const KeyIcon = decorative(ReiconKeyIcon);
+export const RetentionIcon = decorative(ReiconRetentionIcon);
+export const ActivityIcon = decorative(ReiconActivityIcon);
+export const SignOutIcon = decorative(ReiconSignOutIcon);
+export const MenuIcon = decorative(ReiconMenuIcon);
+export const MoonIcon = decorative(ReiconMoonIcon);
+export const AppearanceIcon = decorative(ReiconAppearanceIcon);
+export const PlusIcon = decorative(ReiconPlusIcon);
+export const RefreshIcon = decorative(ReiconRefreshIcon);
+export const SearchIcon = decorative(ReiconSearchIcon);
+export const SettingsIcon = decorative(ReiconSettingsIcon);
+export const SunIcon = decorative(ReiconSunIcon);
+export const TrashIcon = decorative(ReiconTrashIcon);
+export const TrendDownIcon = decorative(ReiconTrendDownIcon);
+export const TrendUpIcon = decorative(ReiconTrendUpIcon);
+export const UsersIcon = decorative(ReiconUsersIcon);
+export const CloseIcon = decorative(ReiconCloseIcon);

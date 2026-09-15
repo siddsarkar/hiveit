@@ -62,7 +62,7 @@ export function CreateProjectForm({
         </div>
         <ul className="flex flex-col gap-3">
           {created.api_keys.map((key) => (
-            <li key={key.id} className="rounded-sm border border-hairline bg-raised p-3">
+            <li key={key.id} className="rounded-sm bg-raised p-4">
               <p className="text-[12px] font-medium text-ink">{KEY_COPY[key.kind].title}</p>
               <p className="mt-0.5 text-[11px] text-ink-secondary">{KEY_COPY[key.kind].hint}</p>
               <div className="mt-2 flex items-center gap-2">

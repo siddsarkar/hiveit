@@ -2,24 +2,29 @@
 
 /*
  * Tokens. The dashboard is designed dark: the root holds the dark values and
- * light is an explicit opt-in stamped on <html data-theme="light">. Grays lean
- * cool (blue) throughout; saturated color is reserved for data marks.
+ * light is an explicit opt-in stamped on <html data-theme="light">. Depth is
+ * surface stacking only (page < surface < raised < overlay): no borders, no
+ * gradients. Grays lean cool; saturated color is reserved for data marks and
+ * the one accent.
  */
 :root {
   color-scheme: dark;
   --page: #0b0d17;
   --surface: #10131f;
   --surface-raised: #171b2b;
+  --surface-overlay: #1d2234;
   --ink: #f2f3f8;
   --ink-secondary: #a4a9bd;
   --ink-muted: #6b7089;
   --hairline: #1f2335;
   --axis: #2a2f45;
-  --accent: #7c4dff;
+  --accent: #8b6cff;
   --accent-ink: #ffffff;
+  --accent-soft: rgba(139, 108, 255, 0.14);
   --success-text: #3ddc97;
   --danger: #ff6b7a;
-  --series-1: #7c4dff;
+  --shadow-popover: 0 16px 40px -12px rgba(0, 0, 0, 0.7);
+  --series-1: #8b6cff;
   --series-2: #22f59a;
   --series-3: #ff3d8a;
   --series-4: #4dd8ff;
@@ -39,18 +44,21 @@
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --page: #f4f5f9;
+  --page: #f3f4f8;
   --surface: #ffffff;
-  --surface-raised: #eceef5;
+  --surface-raised: #eef0f6;
+  --surface-overlay: #ffffff;
   --ink: #0b0d17;
   --ink-secondary: #4b5068;
   --ink-muted: #7a7f98;
-  --hairline: #e1e4ee;
-  --axis: #cfd3e2;
+  --hairline: #e6e8f0;
+  --axis: #d3d6e3;
   --accent: #6a3df0;
   --accent-ink: #ffffff;
+  --accent-soft: rgba(106, 61, 240, 0.12);
   --success-text: #0f9a62;
   --danger: #d8344a;
+  --shadow-popover: 0 16px 40px -12px rgba(20, 24, 50, 0.28);
   --series-1: #6a3df0;
   --series-2: #0fa86a;
   --series-3: #e0246f;
@@ -65,6 +73,7 @@
   --color-page: var(--page);
   --color-surface: var(--surface);
   --color-raised: var(--surface-raised);
+  --color-overlay: var(--surface-overlay);
   --color-ink: var(--ink);
   --color-ink-secondary: var(--ink-secondary);
   --color-ink-muted: var(--ink-muted);
@@ -72,13 +81,15 @@
   --color-axis: var(--axis);
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
   --color-success: var(--success-text);
   --color-danger: var(--danger);
+  --shadow-popover: var(--shadow-popover);
   --font-sans: var(--font-outfit), "Outfit", "Segoe UI", system-ui, sans-serif;
   --font-mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, monospace;
   --radius-sm: 6px;
   --radius-md: 8px;
-  --radius-lg: 10px;
+  --radius-lg: 12px;
 }
 
 html,
@@ -96,24 +107,35 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Small uppercase label above a control or a value. */
+/* Small uppercase label above a control, a value, or a sidebar group. */
 .eyebrow {
   @apply text-[10.5px] font-medium uppercase tracking-[0.08em] text-ink-muted;
 }
 
-/* Native controls in the chart chrome: one step darker than the panel they sit on. */
+/* Text controls: one step lighter than the panel they sit on, no outline until focus. */
 .control {
-  @apply h-8 rounded-md border border-hairline bg-page px-2.5 text-[13px] text-ink outline-none transition-colors;
+  @apply h-9 rounded-md bg-raised px-3 text-[13px] text-ink outline-none transition-[background-color,box-shadow];
 }
 .control::placeholder {
   color: var(--ink-muted);
 }
 .control:hover {
-  border-color: var(--axis);
+  background: var(--surface-overlay);
 }
 .control:focus-visible {
-  @apply border-accent ring-2 ring-accent/25;
+  @apply ring-2 ring-accent/50;
 }
 .control:disabled {
   @apply text-ink-muted;
+}
+
+/* Popovers float on the overlay surface with a soft shadow, no outline. */
+.popover {
+  @apply rounded-lg bg-overlay shadow-popover;
+}
+
+/* Thin, quiet scrollbars inside sidebars and menus. */
+.scroll-quiet {
+  scrollbar-width: thin;
+  scrollbar-color: var(--surface-raised) transparent;
 }

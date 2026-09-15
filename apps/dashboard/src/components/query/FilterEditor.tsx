@@ -1,8 +1,11 @@
 "use client";
 
 import { FILTER_OPERATORS, type FilterOperator, type PropertyFilter } from "../../lib/specs.ts";
-import { CloseIcon } from "../shell/icons.tsx";
-import { Button, IconButton, Select, TextInput } from "../ui/primitives.tsx";
+import { useScope } from "../../projects/ProjectProvider.tsx";
+import { CloseIcon, PlusIcon } from "../shell/icons.tsx";
+import { Combobox, Select } from "../ui/Dropdown.tsx";
+import { Button, IconButton } from "../ui/primitives.tsx";
+import { useProperties } from "./useProperties.ts";
 
 /** Switching operators keeps the property and, where the new operator takes one, the value. */
 function withOperator(filter: PropertyFilter, operator: FilterOperator): PropertyFilter {
@@ -12,29 +15,39 @@ function withOperator(filter: PropertyFilter, operator: FilterOperator): Propert
   return { property: filter.property, operator, value: "value" in filter ? filter.value : "" };
 }
 
-/** Property filters as rows: property, operator, and a value where the operator takes one. */
+/**
+ * Property filters as rows: property, operator, and a value where the
+ * operator takes one. Properties and values are suggested from recent
+ * events, narrowed to `eventName` when the caller has one.
+ */
 export function FilterEditor({
   filters,
   onChange,
   label = "Filters",
+  eventName,
 }: {
   readonly filters: readonly PropertyFilter[];
   readonly onChange: (filters: PropertyFilter[]) => void;
   readonly label?: string;
+  readonly eventName?: string;
 }) {
+  const scope = useScope();
+  const properties = useProperties(scope, eventName);
+
   function update(index: number, next: PropertyFilter): void {
     onChange(filters.map((filter, position) => (position === index ? next : filter)));
   }
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
         <span className="eyebrow">{label}</span>
         <Button
           variant="ghost"
           onClick={() => onChange([...filters, { property: "", operator: "eq", value: "" }])}
         >
-          + Filter
+          <PlusIcon size={15} />
+          Filter
         </Button>
       </div>
       {filters.length === 0 ? (
@@ -42,41 +55,40 @@ export function FilterEditor({
       ) : (
         filters.map((filter, index) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: filters are an ordered list with no stable id
-          <div key={index} className="flex items-center gap-1.5">
-            <TextInput
-              className="flex-1"
-              aria-label={`Filter ${index + 1} property`}
+          <div key={index} className="grid gap-2 sm:grid-cols-[1fr_auto_1fr_auto] sm:items-center">
+            <Combobox
+              label={`Filter ${index + 1} property`}
               placeholder="property"
               value={filter.property}
-              onChange={(event) => update(index, { ...filter, property: event.target.value })}
+              onChange={(property) => update(index, { ...filter, property })}
+              suggestions={properties.keys}
+              emptyHint="No properties seen yet"
             />
             <Select
-              aria-label={`Filter ${index + 1} operator`}
+              label={`Filter ${index + 1} operator`}
+              className="sm:w-44"
+              options={FILTER_OPERATORS}
               value={filter.operator}
-              onChange={(event) =>
-                update(index, withOperator(filter, event.target.value as FilterOperator))
-              }
-            >
-              {FILTER_OPERATORS.map((operator) => (
-                <option key={operator.value} value={operator.value}>
-                  {operator.label}
-                </option>
-              ))}
-            </Select>
-            {"value" in filter && (
-              <TextInput
-                className="flex-1"
-                aria-label={`Filter ${index + 1} value`}
+              onChange={(operator) => update(index, withOperator(filter, operator))}
+            />
+            {"value" in filter ? (
+              <Combobox
+                label={`Filter ${index + 1} value`}
                 placeholder="value"
                 value={filter.value}
-                onChange={(event) => update(index, { ...filter, value: event.target.value })}
+                onChange={(value) => update(index, { ...filter, value })}
+                suggestions={properties.valuesFor(filter.property)}
+                emptyHint="No values seen for this property"
               />
+            ) : (
+              <span className="hidden sm:block" />
             )}
             <IconButton
               label={`Remove filter ${index + 1}`}
+              className="justify-self-end"
               onClick={() => onChange(filters.filter((_, position) => position !== index))}
             >
-              <CloseIcon size={15} />
+              <CloseIcon size={16} />
             </IconButton>
           </div>
         ))

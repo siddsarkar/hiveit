@@ -2,24 +2,18 @@
 
 import { Suspense, useCallback, useMemo, useState } from "react";
 import { useInsights } from "../../api/queries.ts";
-import { ChartFrame, DataTable } from "../../components/charts/ChartFrame.tsx";
+import { ChartFrame, DATA_CELL, DATA_ROW, DataTable } from "../../components/charts/ChartFrame.tsx";
 import { TimeSeriesChart } from "../../components/charts/TimeSeriesChart.tsx";
 import { DateRangePicker } from "../../components/query/DateRangePicker.tsx";
 import { EventPicker } from "../../components/query/EventPicker.tsx";
 import { FilterEditor } from "../../components/query/FilterEditor.tsx";
 import { SaveReportButton } from "../../components/query/SaveReportButton.tsx";
+import { useProperties } from "../../components/query/useProperties.ts";
 import { useReportSeed } from "../../components/query/useReportSpec.ts";
-import { PageHeader } from "../../components/shell/AppShell.tsx";
-import { CloseIcon } from "../../components/shell/icons.tsx";
-import {
-  Button,
-  Card,
-  Field,
-  IconButton,
-  Segmented,
-  Select,
-  TextInput,
-} from "../../components/ui/primitives.tsx";
+import { PageBody, PageHeader } from "../../components/shell/AppShell.tsx";
+import { CloseIcon, PlusIcon } from "../../components/shell/icons.tsx";
+import { Combobox, Select } from "../../components/ui/Dropdown.tsx";
+import { Button, Card, Field, IconButton } from "../../components/ui/primitives.tsx";
 import {
   defaultInterval,
   formatBucket,
@@ -38,6 +32,16 @@ import { useScope } from "../../projects/ProjectProvider.tsx";
 
 const INTERVALS: readonly Interval[] = ["hour", "day", "week", "month"];
 const MAX_EVENTS = 10;
+const MEASURES = [
+  { value: "total" as const, label: "Total events", hint: "Every matching event" },
+  { value: "unique_users" as const, label: "Unique users", hint: "Distinct persons" },
+];
+
+function seriesLabel(series: { event: string; breakdown_value: string | null }): string {
+  return series.breakdown_value === null
+    ? series.event
+    : `${series.event} · ${series.breakdown_value === "" ? "(not set)" : series.breakdown_value}`;
+}
 
 function InsightsBuilder() {
   const scope = useScope();
@@ -54,6 +58,7 @@ function InsightsBuilder() {
   const ready = isInsightsSpecReady(spec);
   const wireSpec = useMemo(() => (ready ? normalizeInsightsSpec(spec) : null), [ready, spec]);
   const insights = useInsights(scope, wireSpec);
+  const properties = useProperties(scope, spec.events[0]?.name);
 
   function patch(next: Partial<InsightsSpec>): void {
     setSpec((previous) => ({ ...previous, ...next }));
@@ -83,10 +88,10 @@ function InsightsBuilder() {
         }
       />
 
-      <div className="flex flex-col gap-3 p-4">
+      <PageBody>
         <Card title="Query">
-          <div className="flex flex-col gap-4 p-4">
-            <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-5 px-5 pb-5">
+            <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between">
                 <span className="eyebrow">Events</span>
                 <Button
@@ -94,25 +99,25 @@ function InsightsBuilder() {
                   disabled={spec.events.length >= MAX_EVENTS}
                   onClick={() => patch({ events: [...spec.events, { name: "" }] })}
                 >
-                  + Event
+                  <PlusIcon size={15} />
+                  Event
                 </Button>
               </div>
               {spec.events.map((event, index) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: series are an ordered list with no stable id
-                <div key={index} className="flex items-center gap-1.5">
-                  <div className="flex-1">
-                    <EventPicker
-                      ariaLabel={`Event ${index + 1}`}
-                      value={event.name}
-                      onChange={(name) =>
-                        patch({
-                          events: spec.events.map((current, position) =>
-                            position === index ? { name } : current,
-                          ),
-                        })
-                      }
-                    />
-                  </div>
+                <div key={index} className="flex items-center gap-2">
+                  <EventPicker
+                    className="flex-1"
+                    ariaLabel={`Event ${index + 1}`}
+                    value={event.name}
+                    onChange={(name) =>
+                      patch({
+                        events: spec.events.map((current, position) =>
+                          position === index ? { name } : current,
+                        ),
+                      })
+                    }
+                  />
                   <IconButton
                     label={`Remove event ${index + 1}`}
                     disabled={spec.events.length === 1}
@@ -120,27 +125,23 @@ function InsightsBuilder() {
                       patch({ events: spec.events.filter((_, position) => position !== index) })
                     }
                   >
-                    <CloseIcon size={15} />
+                    <CloseIcon size={16} />
                   </IconButton>
                 </div>
               ))}
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-3">
-              <Field label="Measure" htmlFor="measure">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field label="Measure">
                 <Select
-                  id="measure"
+                  label="Measure"
+                  options={MEASURES}
                   value={spec.measure}
-                  onChange={(event) =>
-                    patch({ measure: event.target.value as InsightsSpec["measure"] })
-                  }
-                >
-                  <option value="total">Total events</option>
-                  <option value="unique_users">Unique users</option>
-                </Select>
+                  onChange={(measure) => patch({ measure })}
+                />
               </Field>
               <Field label="Interval">
-                <Segmented
+                <Select
                   label="Interval"
                   options={INTERVALS.map((interval) => ({
                     value: interval,
@@ -148,27 +149,29 @@ function InsightsBuilder() {
                   }))}
                   value={spec.interval}
                   onChange={(interval) => patch({ interval })}
-                  className="self-start"
                 />
               </Field>
-              <Field label="Break down by property" htmlFor="breakdown">
-                <TextInput
-                  id="breakdown"
+              <Field label="Break down by property">
+                <Combobox
+                  label="Break down by property"
                   placeholder="none"
                   value={spec.breakdown?.property ?? ""}
-                  onChange={(event) =>
+                  onChange={(property) =>
                     patch({
-                      breakdown:
-                        event.target.value.length === 0
-                          ? undefined
-                          : { property: event.target.value, limit: 8 },
+                      breakdown: property.length === 0 ? undefined : { property, limit: 8 },
                     })
                   }
+                  suggestions={properties.keys}
+                  emptyHint="No properties seen yet"
                 />
               </Field>
             </div>
 
-            <FilterEditor filters={spec.filters} onChange={(filters) => patch({ filters })} />
+            <FilterEditor
+              filters={spec.filters}
+              onChange={(filters) => patch({ filters })}
+              eventName={spec.events[0]?.name}
+            />
           </div>
         </Card>
 
@@ -176,10 +179,7 @@ function InsightsBuilder() {
           title={spec.measure === "total" ? "Events" : "Unique users"}
           subtitle={`${INTERVAL_LABELS[spec.interval]}, UTC`}
           legend={(insights.data?.series ?? []).map((series, index) => ({
-            label:
-              series.breakdown_value === null
-                ? series.event
-                : `${series.event} · ${series.breakdown_value === "" ? "(not set)" : series.breakdown_value}`,
+            label: seriesLabel(series),
             colorIndex: index,
             value: formatNumber(series.total),
           }))}
@@ -196,18 +196,24 @@ function InsightsBuilder() {
           }}
           table={
             <DataTable
-              head={["Bucket", ...(insights.data?.series ?? []).map((series) => series.event)]}
+              head={[
+                "Bucket",
+                ...(insights.data?.series ?? []).map((series) => seriesLabel(series)),
+              ]}
             >
               {(insights.data?.buckets ?? []).map((bucket, index) => (
-                <tr key={bucket} className="border-b border-hairline last:border-0">
-                  <th scope="row" className="py-1.5 pr-4 text-left font-normal text-ink-secondary">
+                <tr key={bucket} className={DATA_ROW}>
+                  <th
+                    scope="row"
+                    className={`${DATA_CELL} text-left font-normal text-ink-secondary`}
+                  >
                     {formatBucket(bucket, spec.interval)}
                   </th>
                   {(insights.data?.series ?? []).map((series, seriesIndex) => (
                     <td
                       // biome-ignore lint/suspicious/noArrayIndexKey: one column per series, in order
                       key={seriesIndex}
-                      className="tabular py-1.5 pr-4 text-right text-ink"
+                      className={`tabular ${DATA_CELL} text-right text-ink`}
                     >
                       {formatNumber(series.data[index]?.value ?? 0)}
                     </td>
@@ -220,17 +226,14 @@ function InsightsBuilder() {
           <TimeSeriesChart
             buckets={insights.data?.buckets ?? []}
             series={(insights.data?.series ?? []).map((series) => ({
-              label:
-                series.breakdown_value === null
-                  ? series.event
-                  : `${series.event} · ${series.breakdown_value === "" ? "(not set)" : series.breakdown_value}`,
+              label: seriesLabel(series),
               values: series.data.map((point) => point.value),
             }))}
             interval={spec.interval}
             valueLabel={spec.measure === "total" ? "Events" : "Unique users"}
           />
         </ChartFrame>
-      </div>
+      </PageBody>
     </>
   );
 }
@@ -238,7 +241,7 @@ function InsightsBuilder() {
 export default function InsightsPage() {
   // useSearchParams needs a Suspense boundary in a static export.
   return (
-    <Suspense fallback={<div className="p-4 text-[12px] text-ink-muted">Loading…</div>}>
+    <Suspense fallback={<div className="p-6 text-[12px] text-ink-muted">Loading…</div>}>
       <InsightsBuilder />
     </Suspense>
   );

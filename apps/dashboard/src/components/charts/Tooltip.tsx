@@ -13,7 +13,7 @@ export interface TooltipRow {
 /**
  * Floats above the chart, following the pointer but never leaving the frame.
  * Values lead and labels follow: the reader already knows the series and
- * wants the number. A raised surface and a hairline, no shadow.
+ * wants the number.
  */
 export function ChartTooltip({
   x,
@@ -36,7 +36,7 @@ export function ChartTooltip({
     <div
       role="tooltip"
       aria-hidden
-      className="pointer-events-none absolute z-10 rounded-md border border-hairline bg-raised px-3 py-2"
+      className="popover pointer-events-none absolute z-10 px-3 py-2.5"
       style={{ left, top: Math.max(0, y - 8), width, transform: "translateY(-100%)" }}
     >
       <p className="eyebrow">{title}</p>
@@ -57,11 +57,7 @@ export function ChartTooltip({
           </li>
         ))}
       </ul>
-      {footer !== undefined && (
-        <p className="mt-1.5 border-t border-hairline pt-1.5 text-[11px] text-ink-muted">
-          {footer}
-        </p>
-      )}
+      {footer !== undefined && <p className="mt-2 text-[11px] text-ink-muted">{footer}</p>}
     </div>
   );
 }

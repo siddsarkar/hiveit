@@ -52,12 +52,9 @@ export function SignInGate() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-page px-6">
-      <form
-        onSubmit={submit}
-        className="w-full max-w-sm rounded-lg border border-hairline bg-surface p-6"
-      >
+      <form onSubmit={submit} className="w-full max-w-sm rounded-lg bg-surface p-6">
         <div className="flex items-center gap-2.5">
-          <span className="flex size-8 items-center justify-center rounded-md border border-hairline bg-raised">
+          <span className="flex size-8 items-center justify-center rounded-md bg-raised">
             <Logo className="size-4" />
           </span>
           <h1 className="text-[15px] font-medium tracking-tight">hiveit</h1>
@@ -96,7 +93,7 @@ export function SignInGate() {
         >
           {checking ? "Checking…" : "Sign in"}
         </Button>
-        <p className="mt-5 border-t border-hairline pt-4 text-[12px] text-ink-muted">
+        <p className="mt-5 pt-4 text-[12px] text-ink-muted">
           The token is{" "}
           <code className="font-mono text-[11px] text-ink-secondary">HIVEIT_ADMIN_TOKEN</code> in
           the API&apos;s environment. Only operators should have it: it creates projects and reads

@@ -239,7 +239,7 @@ test.describe("dashboard golden path", () => {
     await page.getByRole("link", { name: "Funnels" }).click();
     await page.getByLabel("Step 1 event").fill(VIEW);
     await page.getByLabel("Step 2 event").fill(SIGNUP);
-    await page.getByRole("button", { name: "+ Step" }).click();
+    await page.getByRole("button", { name: "Step", exact: true }).click();
     await page.getByLabel("Step 3 event").fill(PURCHASE);
 
     await page.getByRole("button", { name: "Table" }).click();
@@ -274,6 +274,8 @@ test.describe("dashboard golden path", () => {
 
   test("theme choice survives a reload", async ({ page }) => {
     await openProject(page, project);
+    await page.getByRole("link", { name: "Settings" }).click();
+    await page.getByRole("link", { name: "Appearance" }).click();
     await page.getByRole("group", { name: "Color theme" }).getByText("Dark").click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await page.reload();

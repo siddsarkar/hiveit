@@ -104,10 +104,7 @@ export function RetentionGrid({
       </table>
 
       {hover !== null && cohorts[hover.cohortIndex] !== undefined && (
-        <p
-          role="status"
-          className="mt-2 border-t border-hairline pt-2 text-[12px] text-ink-secondary"
-        >
+        <p role="status" className="mt-2 pt-2 text-[12px] text-ink-secondary">
           <span className="font-medium text-ink">
             {formatNumber(cohorts[hover.cohortIndex]?.values[hover.period] ?? 0)}
           </span>{" "}

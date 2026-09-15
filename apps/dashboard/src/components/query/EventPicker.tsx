@@ -1,48 +1,51 @@
 "use client";
 
-import { useId } from "react";
+import { useMemo } from "react";
 import { useEventNames } from "../../api/queries.ts";
+import { formatCompact } from "../../lib/format.ts";
 import { useScope } from "../../projects/ProjectProvider.tsx";
-import { TextInput } from "../ui/primitives.tsx";
+import { Combobox } from "../ui/Dropdown.tsx";
 
 /**
- * A free-text input backed by a datalist of the names actually seen recently:
- * the reader gets suggestions without being blocked from typing a name that
- * has not fired yet.
+ * Free text with the names actually seen recently as suggestions, busiest
+ * first: the reader is never blocked from typing a name that has not fired yet.
  */
 export function EventPicker({
   value,
   onChange,
   placeholder = "Event name",
   ariaLabel,
+  id,
+  className,
 }: {
   readonly value: string;
   readonly onChange: (name: string) => void;
   readonly placeholder?: string;
   readonly ariaLabel: string;
+  readonly id?: string;
+  readonly className?: string;
 }) {
   const scope = useScope();
   const { data } = useEventNames(scope);
-  const listId = useId();
+  const suggestions = useMemo(
+    () =>
+      (data?.events ?? []).map((event) => ({
+        value: event.name,
+        hint: formatCompact(event.count),
+      })),
+    [data],
+  );
 
   return (
-    <>
-      <TextInput
-        list={listId}
-        value={value}
-        aria-label={ariaLabel}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={placeholder}
-        autoComplete="off"
-        spellCheck={false}
-      />
-      <datalist id={listId}>
-        {(data?.events ?? []).map((event) => (
-          <option key={event.name} value={event.name}>
-            {event.count.toLocaleString("en-US")} in the last 30 days
-          </option>
-        ))}
-      </datalist>
-    </>
+    <Combobox
+      id={id}
+      label={ariaLabel}
+      value={value}
+      onChange={onChange}
+      suggestions={suggestions}
+      placeholder={placeholder}
+      className={className}
+      emptyHint="No events in the last 30 days"
+    />
   );
 }

@@ -10,7 +10,7 @@ export default function NotFound() {
       </p>
       <Link
         href="/"
-        className="mt-1 inline-flex h-8 items-center rounded-md border border-hairline bg-raised px-3 text-[12.5px] font-medium hover:border-axis"
+        className="mt-1 inline-flex h-9 items-center rounded-md bg-raised px-3.5 text-[13px] font-medium hover:bg-overlay"
       >
         Back to overview
       </Link>

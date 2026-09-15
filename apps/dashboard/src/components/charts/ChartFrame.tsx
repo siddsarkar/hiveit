@@ -25,7 +25,7 @@ export function Legend({
     return null;
   }
   return (
-    <ul className="flex flex-wrap items-center gap-x-5 gap-y-1.5 px-4 pb-3 pt-1">
+    <ul className="flex flex-wrap items-center gap-x-5 gap-y-1.5 px-5 pt-1 pb-4">
       {entries.map((entry) => (
         <li key={entry.label} className="flex items-center gap-2 text-[12px] text-ink-secondary">
           {mark === "line" ? (
@@ -101,15 +101,15 @@ export function ChartFrame({
   const tableId = useId();
 
   return (
-    <section className="rounded-lg border border-hairline bg-surface">
-      <header className="flex min-h-11 items-center justify-between gap-3 border-b border-hairline px-4 py-2">
+    <section className="rounded-lg bg-surface">
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pt-4 pb-3">
         <div className="min-w-0">
-          <h2 className="text-[13px] font-medium text-ink">{title}</h2>
+          <h2 className="text-[14px] font-medium text-ink">{title}</h2>
           {subtitle !== undefined && (
-            <p className="mt-px text-[11.5px] text-ink-muted">{subtitle}</p>
+            <p className="mt-0.5 text-[12px] text-ink-muted">{subtitle}</p>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           {actions}
           <Segmented options={VIEWS} value={view} onChange={setView} label="View as" />
         </div>
@@ -118,19 +118,20 @@ export function ChartFrame({
       {error !== null ? (
         <ErrorState error={error} onRetry={onRetry} />
       ) : isLoading ? (
-        <div className="px-4 py-14 text-center text-[12px] text-ink-muted">Loading…</div>
+        <div className="px-5 py-16 text-center text-[12px] text-ink-muted">Loading…</div>
       ) : isEmpty ? (
         <EmptyState title={empty?.title ?? "No data in this range"} hint={empty?.hint} />
       ) : view === "table" ? (
-        <div id={tableId} className="overflow-x-auto px-4 py-3">
+        <div id={tableId} className="overflow-x-auto px-5 pb-4">
           {table}
         </div>
       ) : (
         <>
-          <div className={cx("px-2 pt-4 transition-opacity", isRefetching && "opacity-60")}>
+          <div className={cx("px-3 pt-2 transition-opacity", isRefetching && "opacity-60")}>
             {children}
           </div>
           <Legend entries={legend} mark={legendMark} />
+          {legend.length < 2 && <div className="pb-3" />}
         </>
       )}
     </section>
@@ -146,15 +147,18 @@ export function DataTable({
   readonly children: ReactNode;
 }) {
   return (
-    <table className="w-full border-collapse text-[12px]">
+    <table className="w-full border-collapse text-[12.5px]">
       <thead>
-        <tr className="border-b border-hairline text-left">
+        <tr className="text-left">
           {head.map((cell, index) => (
             <th
               // biome-ignore lint/suspicious/noArrayIndexKey: header cells are a fixed, ordered list
               key={index}
               scope="col"
-              className={cx("eyebrow py-1.5 pr-4", index > 0 && "text-right tabular")}
+              className={cx(
+                "eyebrow bg-raised py-2 pr-4 pl-3 first:rounded-l-md last:rounded-r-md",
+                index > 0 && "text-right tabular",
+              )}
             >
               {cell}
             </th>
@@ -165,3 +169,7 @@ export function DataTable({
     </table>
   );
 }
+
+/** A body row for DataTable: quiet until hovered, no rules. */
+export const DATA_ROW = "transition-colors hover:bg-raised";
+export const DATA_CELL = "py-2 pr-4 pl-3";

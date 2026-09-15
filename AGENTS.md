@@ -26,7 +26,7 @@ pnpm install
 cp .env.example .env                     # then set HIVEIT_ADMIN_TOKEN (>= 32 chars)
 docker compose up -d --build             # full stack: api :3000, postgres :5433, clickhouse :8123
 pnpm smoke                               # end-to-end check against the running stack
-pnpm seed:demo                           # a month of realistic demo events in an "Acme Store" project
+pnpm seed:demo                           # a month of realistic demo events and reports in an "Acme Store" project
 
 docker compose up -d postgres clickhouse # databases only, then:
 pnpm --filter @hiveit/api dev            # API on the host with live reload (Node type stripping)
@@ -91,6 +91,10 @@ apps/dashboard/           Next.js static export the API container serves from it
   src/projects/           ProjectProvider: the project list, the open project, useScope() for hooks
   src/components/charts/  SVG charts; scale.ts and theme.ts hold the pure parts
   src/components/query/   the query builder pieces shared by all three builders
+  src/components/ui/      primitives (Card, Button, Segmented, ...) and Dropdown (Select, Combobox, Popover)
+  src/components/shell/   the rail + sidebar shell, project switcher, icons (Reicon, aria-hidden by default)
+  src/components/settings/  projects and API keys (admin token only)
+  src/app/settings/       the settings space: projects & keys, appearance
   src/lib/                dates, formatting and the wire spec shapes
   e2e/                    Playwright, against a real `docker compose up` stack
 apps/agent/               the autonomous loop; a protected path the agent cannot edit
@@ -107,7 +111,7 @@ packages/browser/         @hiveit/browser: page context, pageviews, autocapture,
   test/                   runs the built <script> bundle in a bare global scope
 packages/next/            @hiveit/next: App Router route, client provider, server client
 scripts/smoke.mjs         compose smoke test (also runs in CI)
-scripts/seed-demo.mjs     deterministic demo data: 30 days of visits, signups, purchases, identities
+scripts/seed-demo.mjs     deterministic demo data: 30 days of visits, signups, purchases, identities, saved reports
 tooling/tsconfig/         shared tsconfig bases (node.json for apps, library.json for packages)
 ```
 
@@ -196,7 +200,7 @@ cursor and copies the mapping into ClickHouse (`ReplacingMergeTree(version)`).
 - **The dashboard is a static export, never a Node server.** It has no secrets of its own
   and no server-side data access: the operator signs in with the admin token, which is kept
   in localStorage and sent as a bearer token; the first run creates the first project, and
-  the open project (toolbar switcher, remembered in localStorage) travels as the
+  the open project (sidebar switcher, remembered in localStorage) travels as the
   `x-hiveit-project` header on every query. The API container serves the export from the
   same origin, so there is no CORS in the default deployment. Anything that needs a server
   belongs in the API.
