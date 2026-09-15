@@ -124,7 +124,7 @@ function Shell({ children }: { readonly children: ReactNode }) {
   );
 
   return (
-    <div className="flex min-h-screen">
+    <div className="flex min-h-screen flex-col lg:flex-row">
       {/* Wide screens: rail and sidebar are fixed columns. */}
       <div className="sticky top-0 hidden h-screen shrink-0 lg:flex">
         {rail}
