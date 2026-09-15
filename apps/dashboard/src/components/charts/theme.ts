@@ -11,7 +11,7 @@ export function seriesColor(index: number): string {
   return `var(--series-${Math.min(index, SERIES_SLOTS - 1) + 1})`;
 }
 
-/** Single-hue sequential ramp, lightest first; index 0 means "nothing here". */
+/** Single-hue sequential ramp, dimmest first; index 0 means "nothing here". */
 export const SEQUENTIAL_RAMP = [
   "var(--ramp-100)",
   "var(--ramp-200)",
@@ -24,11 +24,12 @@ export const SEQUENTIAL_RAMP = [
 
 /**
  * Ink for text inside a filled ramp cell. The ramp does not change with the
- * theme, so neither can its ink: a token like --ink would flip to white in
- * dark mode and leave white text on the palest blue.
+ * theme, so neither can its ink: a token like --ink would flip to near-black
+ * in light mode and vanish on the dim end. The dim end takes white, the
+ * bright end takes near-black.
  */
 export function rampInk(step: number): string {
-  return step >= 4 ? "#ffffff" : "#0b0b0b";
+  return step >= 4 ? "#0b0d17" : "#ffffff";
 }
 
 export const CHART_INK = {
@@ -44,8 +45,10 @@ export const CHART_MARKS = {
   lineWidth: 2,
   markerRadius: 4,
   markerRing: 2,
-  barMaxThickness: 24,
-  barRadius: 4,
+  barMaxThickness: 22,
+  /** Half the bar thickness: bars are capsules, like the node bars in the reference. */
+  barRadius: 11,
   surfaceGap: 2,
-  areaOpacity: 0.1,
+  /** Peak opacity of the area under a single series; it fades to nothing at the baseline. */
+  areaOpacity: 0.28,
 } as const;

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { CreateProjectForm } from "../../../components/projects/CreateProjectForm.tsx";
-import { PageHeader } from "../../../components/shell/AppShell.tsx";
+import { PageBody, PageHeader } from "../../../components/shell/AppShell.tsx";
 import { Card } from "../../../components/ui/primitives.tsx";
 import { useProject } from "../../../projects/ProjectProvider.tsx";
 
@@ -16,7 +16,7 @@ export default function NewProjectPage() {
         title="New project"
         description="One app or site, with its own keys, events, persons and reports"
       />
-      <div className="p-6">
+      <PageBody>
         <Card className="max-w-md">
           <div className="p-5">
             <CreateProjectForm
@@ -27,7 +27,7 @@ export default function NewProjectPage() {
             />
           </div>
         </Card>
-      </div>
+      </PageBody>
     </>
   );
 }

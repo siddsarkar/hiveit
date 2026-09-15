@@ -10,11 +10,14 @@ import {
 import type { FunnelSpec, InsightsSpec, ReportKind, RetentionSpec } from "../lib/specs.ts";
 import { apiRequest, type Scope, toQueryString } from "./client.ts";
 import type {
+  ApiKeyKind,
+  ApiKeyListResponse,
   CreatedProjectResponse,
   EventListResponse,
   EventNamesResponse,
   FunnelResponse,
   InsightsResponse,
+  IssuedApiKey,
   PersonResponse,
   ProjectListResponse,
   Report,
@@ -29,6 +32,7 @@ import type {
  */
 export const keys = {
   projects: () => ["projects"] as const,
+  projectKeys: (projectId: string) => ["project-keys", projectId] as const,
   eventNames: (projectId: string, days: number) => ["event-names", projectId, days] as const,
   events: (projectId: string, params: unknown) => ["events", projectId, params] as const,
   insights: (projectId: string, spec: InsightsSpec) => ["insights", projectId, spec] as const,
@@ -68,6 +72,60 @@ export function useCreateProject(
   });
 }
 
+/** Every key a project has been issued, revoked ones included; admin token only. */
+export function useProjectKeys(
+  token: string | null,
+  projectId: string | null,
+): UseQueryResult<ApiKeyListResponse> {
+  return useQuery({
+    queryKey: keys.projectKeys(projectId ?? ""),
+    enabled: token !== null && projectId !== null,
+    queryFn: ({ signal }) =>
+      apiRequest<ApiKeyListResponse>(
+        { token: token ?? "" },
+        `/api/v1/admin/projects/${projectId ?? ""}/keys`,
+        { signal },
+      ),
+  });
+}
+
+export interface IssueKeyInput {
+  readonly projectId: string;
+  readonly kind: ApiKeyKind;
+  readonly name: string;
+}
+
+/** Issues a key; the response carries the secret exactly once. */
+export function useIssueKey(
+  token: string | null,
+): UseMutationResult<IssuedApiKey, Error, IssueKeyInput> {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input) =>
+      apiRequest<IssuedApiKey>(
+        { token: token ?? "" },
+        `/api/v1/admin/projects/${input.projectId}/keys`,
+        { method: "POST", body: { kind: input.kind, name: input.name } },
+      ),
+    onSuccess: (_, input) =>
+      client.invalidateQueries({ queryKey: keys.projectKeys(input.projectId) }),
+  });
+}
+
+export function useRevokeKey(
+  token: string | null,
+): UseMutationResult<void, Error, { readonly projectId: string; readonly keyId: string }> {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input) =>
+      apiRequest<void>({ token: token ?? "" }, `/api/v1/admin/keys/${input.keyId}`, {
+        method: "DELETE",
+      }),
+    onSuccess: (_, input) =>
+      client.invalidateQueries({ queryKey: keys.projectKeys(input.projectId) }),
+  });
+}
+
 export function useEventNames(scope: Scope | null, days = 30): UseQueryResult<EventNamesResponse> {
   return useQuery({
     queryKey: keys.eventNames(scope?.projectId ?? "", days),
@@ -90,12 +148,13 @@ export interface EventListParams {
 export function useEvents(
   scope: Scope | null,
   params: EventListParams,
+  options: { readonly staleTime?: number } = {},
 ): UseQueryResult<EventListResponse> {
   return useQuery({
     queryKey: keys.events(scope?.projectId ?? "", params),
     enabled: scope !== null,
     // The explorer is a live tail; a short stale time keeps paging snappy.
-    staleTime: 5_000,
+    staleTime: options.staleTime ?? 5_000,
     queryFn: ({ signal }) =>
       apiRequest<EventListResponse>(
         scope ?? NO_SCOPE,

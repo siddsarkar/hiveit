@@ -22,7 +22,7 @@ export interface TimeSeries {
 }
 
 const MARGIN = { top: 12, right: 16, bottom: 26, left: 48 } as const;
-const HEIGHT = 240;
+const HEIGHT = 260;
 /** Roughly one label per 80px keeps the axis readable at any width. */
 const PIXELS_PER_TICK = 80;
 
@@ -86,6 +86,7 @@ export function TimeSeriesChart({
 
         {ticks.map((tick) => (
           <g key={tick}>
+            {/* Dashed guides, as in the reference; the baseline alone is solid. */}
             <line
               x1={plot.x}
               x2={plot.x + plot.width}
@@ -93,9 +94,10 @@ export function TimeSeriesChart({
               y2={y(tick)}
               stroke={tick === 0 ? CHART_INK.axis : CHART_INK.grid}
               strokeWidth={1}
+              strokeDasharray={tick === 0 ? undefined : "3 5"}
             />
             <text
-              x={plot.x - 8}
+              x={plot.x - 10}
               y={y(tick)}
               textAnchor="end"
               dominantBaseline="middle"
@@ -113,7 +115,7 @@ export function TimeSeriesChart({
             <text
               key={bucket}
               x={xs[index]}
-              y={plot.y + plot.height + 16}
+              y={plot.y + plot.height + 17}
               textAnchor={index === 0 ? "start" : index === buckets.length - 1 ? "end" : "middle"}
               fontSize={11}
               fill={CHART_INK.muted}

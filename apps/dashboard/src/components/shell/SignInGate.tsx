@@ -52,29 +52,25 @@ export function SignInGate() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-page px-6">
-      <form
-        onSubmit={submit}
-        className="w-full max-w-md rounded-md border border-hairline bg-surface p-6"
-      >
-        <div className="flex items-center gap-2">
-          <Logo className="size-5" />
-          <h1 className="text-[15px] font-semibold tracking-tight">hiveit</h1>
+      <form onSubmit={submit} className="w-full max-w-sm rounded-lg bg-surface p-6">
+        <div className="flex items-center gap-2.5">
+          <span className="flex size-8 items-center justify-center rounded-md bg-raised">
+            <Logo className="size-4" />
+          </span>
+          <h1 className="text-[15px] font-medium tracking-tight">hiveit</h1>
         </div>
-        <p className="mt-3 text-[13px] text-ink-secondary">
+        <p className="mt-4 text-[13px] text-ink-secondary">
           Sign in with the <span className="font-medium text-ink">admin token</span> of this
           instance. It stays in this browser.
         </p>
-        <div className="mt-4">
-          <label
-            htmlFor="admin-token"
-            className="block text-[11px] font-medium uppercase tracking-wide text-ink-muted"
-          >
+        <div className="mt-5">
+          <label htmlFor="admin-token" className="eyebrow block">
             Admin token
           </label>
           <TextInput
             id="admin-token"
             type="password"
-            className="mt-1 font-mono"
+            className="mt-1.5 font-mono"
             value={value}
             onChange={(event) => setValue(event.target.value)}
             placeholder="HIVEIT_ADMIN_TOKEN"
@@ -97,8 +93,9 @@ export function SignInGate() {
         >
           {checking ? "Checking…" : "Sign in"}
         </Button>
-        <p className="mt-4 border-t border-hairline pt-3 text-[12px] text-ink-secondary">
-          The token is <code className="font-mono text-[11px] text-ink">HIVEIT_ADMIN_TOKEN</code> in
+        <p className="mt-5 pt-4 text-[12px] text-ink-muted">
+          The token is{" "}
+          <code className="font-mono text-[11px] text-ink-secondary">HIVEIT_ADMIN_TOKEN</code> in
           the API&apos;s environment. Only operators should have it: it creates projects and reads
           every one of them.
         </p>

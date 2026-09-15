@@ -115,14 +115,24 @@ export interface ProjectListResponse {
   readonly projects: readonly Project[];
 }
 
-export interface IssuedApiKey {
+export type ApiKeyKind = "write" | "read";
+
+/** A key as listed later: everything but the secret, which is shown once at issue time. */
+export interface ApiKey {
   readonly id: string;
   readonly project_id: string;
-  readonly kind: "write" | "read";
+  readonly kind: ApiKeyKind;
   readonly name: string;
   readonly key_prefix: string;
   readonly created_at: string;
   readonly revoked_at: string | null;
+}
+
+export interface ApiKeyListResponse {
+  readonly api_keys: readonly ApiKey[];
+}
+
+export interface IssuedApiKey extends ApiKey {
   /** Shown once. Not retrievable later. */
   readonly secret: string;
 }

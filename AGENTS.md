@@ -26,6 +26,7 @@ pnpm install
 cp .env.example .env                     # then set HIVEIT_ADMIN_TOKEN (>= 32 chars)
 docker compose up -d --build             # full stack: api :3000, postgres :5433, clickhouse :8123
 pnpm smoke                               # end-to-end check against the running stack
+pnpm seed:demo                           # a month of realistic demo events and reports in an "Acme Store" project
 
 docker compose up -d postgres clickhouse # databases only, then:
 pnpm --filter @hiveit/api dev            # API on the host with live reload (Node type stripping)
@@ -90,6 +91,10 @@ apps/dashboard/           Next.js static export the API container serves from it
   src/projects/           ProjectProvider: the project list, the open project, useScope() for hooks
   src/components/charts/  SVG charts; scale.ts and theme.ts hold the pure parts
   src/components/query/   the query builder pieces shared by all three builders
+  src/components/ui/      primitives (Card, Button, Segmented, ...) and Dropdown (Select, Combobox, Popover)
+  src/components/shell/   the rail + sidebar shell, project switcher, icons (Reicon, aria-hidden by default)
+  src/components/settings/  projects and API keys (admin token only)
+  src/app/settings/       the settings space: projects & keys, appearance
   src/lib/                dates, formatting and the wire spec shapes
   e2e/                    Playwright, against a real `docker compose up` stack
 apps/agent/               the autonomous loop; a protected path the agent cannot edit
@@ -106,6 +111,7 @@ packages/browser/         @hiveit/browser: page context, pageviews, autocapture,
   test/                   runs the built <script> bundle in a bare global scope
 packages/next/            @hiveit/next: App Router route, client provider, server client
 scripts/smoke.mjs         compose smoke test (also runs in CI)
+scripts/seed-demo.mjs     deterministic demo data: 30 days of visits, signups, purchases, identities, saved reports
 tooling/tsconfig/         shared tsconfig bases (node.json for apps, library.json for packages)
 ```
 

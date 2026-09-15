@@ -2,25 +2,29 @@
 
 import { Suspense, useCallback, useMemo, useState } from "react";
 import { useFunnel } from "../../api/queries.ts";
-import { ChartFrame, DataTable } from "../../components/charts/ChartFrame.tsx";
+import { ChartFrame, DATA_CELL, DATA_ROW, DataTable } from "../../components/charts/ChartFrame.tsx";
 import { FunnelChart } from "../../components/charts/FunnelChart.tsx";
 import { DateRangePicker } from "../../components/query/DateRangePicker.tsx";
 import { EventPicker } from "../../components/query/EventPicker.tsx";
 import { FilterEditor } from "../../components/query/FilterEditor.tsx";
 import { SaveReportButton } from "../../components/query/SaveReportButton.tsx";
 import { useReportSeed } from "../../components/query/useReportSpec.ts";
-import { PageHeader } from "../../components/shell/AppShell.tsx";
-import { Button, Card, Field, Select, TextInput } from "../../components/ui/primitives.tsx";
+import { PageBody, PageHeader } from "../../components/shell/AppShell.tsx";
+import { CloseIcon, PlusIcon } from "../../components/shell/icons.tsx";
+import { Select } from "../../components/ui/Dropdown.tsx";
+import { Button, Card, Field, IconButton, TextInput } from "../../components/ui/primitives.tsx";
 import { presetRange } from "../../lib/dates.ts";
 import { formatDuration, formatNumber, formatPercent } from "../../lib/format.ts";
 import { defaultFunnelSpec, type FunnelSpec, isFunnelSpecReady } from "../../lib/specs.ts";
 import { useScope } from "../../projects/ProjectProvider.tsx";
 
-const UNITS: ReadonlyArray<FunnelSpec["conversion_window"]["unit"]> = [
-  "minute",
-  "hour",
-  "day",
-  "week",
+type WindowUnit = FunnelSpec["conversion_window"]["unit"];
+
+const UNITS: ReadonlyArray<{ value: WindowUnit; label: string }> = [
+  { value: "minute", label: "minutes" },
+  { value: "hour", label: "hours" },
+  { value: "day", label: "days" },
+  { value: "week", label: "weeks" },
 ];
 const MAX_STEPS = 10;
 
@@ -73,54 +77,54 @@ function FunnelBuilder() {
         }
       />
 
-      <div className="flex flex-col gap-4 p-6">
+      <PageBody>
         <Card title="Steps" subtitle="In order. Other events in between are allowed.">
-          <div className="flex flex-col gap-4 p-4">
+          <div className="flex flex-col gap-3 px-5 pb-5">
             {spec.steps.map((step, index) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: steps are an ordered list with no stable id
-              <div key={index} className="rounded-sm border border-hairline p-3">
-                <div className="flex items-center gap-2">
-                  <span className="tabular flex size-5 shrink-0 items-center justify-center rounded-full bg-raised text-[11px] font-semibold text-ink-secondary">
+              <div key={index} className="rounded-md bg-raised p-4">
+                <div className="flex items-center gap-3">
+                  <span className="tabular flex size-7 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[12px] font-medium text-accent">
                     {index + 1}
                   </span>
-                  <div className="flex-1">
-                    <EventPicker
-                      ariaLabel={`Step ${index + 1} event`}
-                      value={step.name}
-                      onChange={(name) => patchStep(index, { name })}
-                    />
-                  </div>
-                  <Button
-                    variant="ghost"
-                    aria-label={`Remove step ${index + 1}`}
+                  <EventPicker
+                    className="flex-1"
+                    ariaLabel={`Step ${index + 1} event`}
+                    value={step.name}
+                    onChange={(name) => patchStep(index, { name })}
+                  />
+                  <IconButton
+                    label={`Remove step ${index + 1}`}
                     disabled={spec.steps.length <= 2}
                     onClick={() =>
                       patch({ steps: spec.steps.filter((_, position) => position !== index) })
                     }
                   >
-                    ✕
-                  </Button>
+                    <CloseIcon size={16} />
+                  </IconButton>
                 </div>
-                <div className="mt-2 pl-7">
+                <div className="mt-3 sm:pl-10">
                   <FilterEditor
                     label="Step filters"
                     filters={step.filters}
+                    eventName={step.name}
                     onChange={(filters) => patchStep(index, { filters })}
                   />
                 </div>
               </div>
             ))}
-            <div className="flex items-end justify-between gap-3">
+            <div className="flex flex-wrap items-end justify-between gap-3">
               <Button
                 disabled={spec.steps.length >= MAX_STEPS}
                 onClick={() => patch({ steps: [...spec.steps, { name: "", filters: [] }] })}
               >
-                + Step
+                <PlusIcon size={15} />
+                Step
               </Button>
-              <div className="flex items-end gap-2">
-                <Field label="Conversion window" htmlFor="window-value">
+              <Field label="Conversion window">
+                <div className="flex items-center gap-2">
                   <TextInput
-                    id="window-value"
+                    aria-label="Conversion window"
                     type="number"
                     min={1}
                     className="w-20"
@@ -134,26 +138,17 @@ function FunnelBuilder() {
                       })
                     }
                   />
-                </Field>
-                <Select
-                  aria-label="Conversion window unit"
-                  value={spec.conversion_window.unit}
-                  onChange={(event) =>
-                    patch({
-                      conversion_window: {
-                        ...spec.conversion_window,
-                        unit: event.target.value as FunnelSpec["conversion_window"]["unit"],
-                      },
-                    })
-                  }
-                >
-                  {UNITS.map((unit) => (
-                    <option key={unit} value={unit}>
-                      {unit}s
-                    </option>
-                  ))}
-                </Select>
-              </div>
+                  <Select
+                    label="Conversion window unit"
+                    className="w-32"
+                    options={UNITS}
+                    value={spec.conversion_window.unit}
+                    onChange={(unit) =>
+                      patch({ conversion_window: { ...spec.conversion_window, unit } })
+                    }
+                  />
+                </div>
+              </Field>
             </div>
           </div>
         </Card>
@@ -177,20 +172,23 @@ function FunnelBuilder() {
             <DataTable head={["Step", "Users", "From first", "From previous", "Dropped off"]}>
               {steps.map((step, index) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: one row per step, in order
-                <tr key={index} className="border-b border-hairline last:border-0">
-                  <th scope="row" className="py-1.5 pr-4 text-left font-normal text-ink-secondary">
+                <tr key={index} className={DATA_ROW}>
+                  <th
+                    scope="row"
+                    className={`${DATA_CELL} text-left font-normal text-ink-secondary`}
+                  >
                     {step.name}
                   </th>
-                  <td className="tabular py-1.5 pr-4 text-right text-ink">
+                  <td className={`tabular ${DATA_CELL} text-right text-ink`}>
                     {formatNumber(step.count)}
                   </td>
-                  <td className="tabular py-1.5 pr-4 text-right text-ink">
+                  <td className={`tabular ${DATA_CELL} text-right text-ink`}>
                     {formatPercent(step.conversion_rate)}
                   </td>
-                  <td className="tabular py-1.5 pr-4 text-right text-ink">
+                  <td className={`tabular ${DATA_CELL} text-right text-ink`}>
                     {index === 0 ? "–" : formatPercent(step.step_conversion_rate)}
                   </td>
-                  <td className="tabular py-1.5 pr-4 text-right text-ink">
+                  <td className={`tabular ${DATA_CELL} text-right text-ink`}>
                     {index === 0 ? "–" : formatNumber(step.drop_off)}
                   </td>
                 </tr>
@@ -200,7 +198,7 @@ function FunnelBuilder() {
         >
           <FunnelChart steps={steps} />
         </ChartFrame>
-      </div>
+      </PageBody>
     </>
   );
 }
