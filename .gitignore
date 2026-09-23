@@ -38,3 +38,6 @@ Thumbs.db
 .agent-state/
 .claude/worktrees/
 .packs
+
+# Load-test keys and results (scripts/load)
+scripts/load/out/

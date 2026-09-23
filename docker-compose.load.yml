@@ -1,0 +1,17 @@
+# Load-test overlay. Never used on its own: it layers on docker-compose.yml.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.load.yml up -d --build
+#
+# It raises the per-key rate limit so the generator, not the limiter, is what hits
+# the wall, quietens request logging so pino is not part of the measurement, and
+# exposes the ingest buffer knobs for experiments after the baseline run. Scenario 1
+# (rate-limit sanity) wants the shipped limit: run it with HIVEIT_LOAD_RATE_LIMIT_MAX=3000
+# or against the plain stack. See scripts/load/README.md.
+services:
+  api:
+    environment:
+      HIVEIT_LOG_LEVEL: ${HIVEIT_LOAD_LOG_LEVEL:-warn}
+      HIVEIT_RATE_LIMIT_MAX: ${HIVEIT_LOAD_RATE_LIMIT_MAX:-600000}
+      HIVEIT_INGEST_FLUSH_INTERVAL_MS: ${HIVEIT_LOAD_FLUSH_INTERVAL_MS:-1000}
+      HIVEIT_INGEST_FLUSH_BATCH_SIZE: ${HIVEIT_LOAD_FLUSH_BATCH_SIZE:-1000}
+      HIVEIT_INGEST_MAX_BUFFERED_EVENTS: ${HIVEIT_LOAD_MAX_BUFFERED_EVENTS:-100000}
