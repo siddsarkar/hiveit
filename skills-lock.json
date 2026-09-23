@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "skills": {
+    "design-inspiration": {
+      "source": "siddsarkar/skills",
+      "sourceType": "github",
+      "skillPath": "skills/design-inspiration/SKILL.md",
+      "computedHash": "76efc5b74958ac5fbad782a1c9d850fae26f20ace0ed89ee92826bdd6a8b0be0"
+    }
+  }
+}
